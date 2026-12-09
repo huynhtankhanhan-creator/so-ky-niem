@@ -150,6 +150,8 @@
         @keyframes leafPop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
         @keyframes leafSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
         /* Mùa, lá rơi, chim, động vật, cô giáo */
+        .tree-cloud { animation: cloudDrift var(--dur) ease-in-out infinite alternate; }
+        @keyframes cloudDrift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
         .season-bar { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 8; display: flex; gap: 4px;
                       padding: 4px; border-radius: 9999px; background: rgba(255,255,255,.88); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
         .season-bar button { border: 0; border-radius: 9999px; padding: 3px 10px; font-size: 12px; font-weight: 700; color: #334155; background: transparent; cursor: pointer; white-space: nowrap; }
@@ -3813,16 +3815,20 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         /* ---------- 4 mùa ---------- */
         const SEASON_KEY = 'a12_season';
         const SEASONS = {
-            xuan: { label: '🌸 Xuân', dark: '#16a34a', light: '#86efac', dots: '#f9a8d4', ground: '#22c55e',
+            xuan: { sky: ['#fbcfe8', '#e0f2fe'], hills: ['#bbf7d0', '#86efac'], cloud: '#ffffff',
+                    label: '🌸 Xuân', dark: '#16a34a', light: '#86efac', dots: '#f9a8d4', ground: '#22c55e',
                     rings: ['#f472b6', '#fb7185', '#22c55e', '#f9a8d4', '#84cc16', '#ec4899'],
                     fall: ['🌸', '🌸', '🌼'], fallCount: 14, animals: [['🐇', 'hop'], ['🐥', 'hop flip'], ['🦋', 'flutter', 'sky'], ['🦋', 'flutter', 'sky']] },
-            ha:   { label: '☀️ Hạ', dark: '#15803d', light: '#4ade80', dots: '#fde047', ground: '#16a34a',
+            ha:   { sky: ['#38bdf8', '#e0f2fe'], hills: ['#86efac', '#4ade80'], cloud: '#ffffff',
+                    label: '☀️ Hạ', dark: '#15803d', light: '#4ade80', dots: '#fde047', ground: '#16a34a',
                     rings: ['#22c55e', '#16a34a', '#facc15', '#10b981', '#84cc16', '#ef4444'],
                     fall: ['🍃'], fallCount: 7, sun: true, animals: [['🐈', 'flip'], ['🐕', 'hop'], ['🦋', 'flutter', 'sky']] },
-            thu:  { label: '🍂 Thu', dark: '#c2410c', light: '#fb923c', dots: '#fde047', ground: '#b45309',
+            thu:  { sky: ['#bfdbfe', '#fde68a'], hills: ['#fcd34d', '#d97706'], cloud: '#fff7ed',
+                    label: '🍂 Thu', dark: '#c2410c', light: '#fb923c', dots: '#fde047', ground: '#b45309',
                     rings: ['#f97316', '#ea580c', '#facc15', '#dc2626', '#f59e0b', '#a16207'],
                     fall: ['🍂', '🍁', '🍂'], fallCount: 18, animals: [['🐿️', 'hop'], ['🦔', 'flip'], ['🍄', '']] },
-            dong: { label: '❄️ Đông', dark: '#47705f', light: '#e2e8f0', dots: '#ffffff', ground: '#e2e8f0',
+            dong: { sky: ['#1e293b', '#64748b'], hills: ['#94a3b8', '#f1f5f9'], cloud: '#e2e8f0', night: true,
+                    label: '❄️ Đông', dark: '#47705f', light: '#e2e8f0', dots: '#ffffff', ground: '#e2e8f0',
                     rings: ['#93c5fd', '#e2e8f0', '#60a5fa', '#cbd5e1', '#a5b4fc', '#f8fafc'],
                     fall: ['❄', '❄', '•'], fallCount: 22, snow: true, animals: [['⛄', ''], ['🐈', 'flip']] }
         };
@@ -3892,6 +3898,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const box = document.getElementById('memoriesTree');
             box.style.position = 'relative';
             box.style.overflow = 'hidden';
+            box.style.borderRadius = '28px';
             const W = Math.max(300, box.clientWidth || 360);
             treeLastWidth = W;
             const S = SEASONS[treeSeason] || SEASONS.xuan;
@@ -3945,12 +3952,37 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             }).join('');
             const trunk = `M${fx(cx - tw * 0.3)} ${fx(by)} L${fx(cx - tw * 0.48)} ${fx(groundY - 22)} Q${fx(cx - tw * 0.8)} ${fx(groundY)} ${fx(cx - tw * 1.4)} ${fx(groundY)} `
                 + `L${fx(cx + tw * 1.4)} ${fx(groundY)} Q${fx(cx + tw * 0.8)} ${fx(groundY)} ${fx(cx + tw * 0.48)} ${fx(groundY - 22)} L${fx(cx + tw * 0.3)} ${fx(by)} Z`;
+            // Phông nền: trời, mây, trăng sao, đồi núi
+            const hill = (y0, amp, waves, phase) => {
+                let d = `M0 ${fx(H)} L0 ${fx(y0)}`;
+                const steps = 24;
+                for (let k = 1; k <= steps; k++) {
+                    const x = W * k / steps;
+                    d += ` L${fx(x)} ${fx(y0 - Math.sin((k / steps) * Math.PI * waves + phase) * amp)}`;
+                }
+                return d + ` L${W} ${fx(H)} Z`;
+            };
+            const clouds = [0, 1, 2].map(i => {
+                const x = (0.12 + i * 0.36 + seeded(i + 61) * 0.1) * W, y = topPad + 20 + seeded(i + 67) * 90, r = 14 + seeded(i + 71) * 10;
+                return `<g class="tree-cloud" style="--dur:${fx(18 + i * 7)}s" fill="${S.cloud}" opacity="${S.night ? 0.25 : 0.85}">
+                    <ellipse cx="${fx(x)}" cy="${fx(y)}" rx="${fx(r * 2.2)}" ry="${fx(r * 0.9)}"/><circle cx="${fx(x - r * 0.7)}" cy="${fx(y - r * 0.5)}" r="${fx(r)}"/><circle cx="${fx(x + r * 0.5)}" cy="${fx(y - r * 0.7)}" r="${fx(r * 1.2)}"/></g>`;
+            }).join('');
+            const stars = S.night ? Array.from({ length: 26 }, (_, i) =>
+                `<circle cx="${fx(seeded(i + 81) * W)}" cy="${fx(topPad + seeded(i + 83) * (groundY - topPad) * 0.7)}" r="${fx(0.8 + seeded(i + 87) * 1.2)}" fill="#fff" opacity="${fx(0.4 + seeded(i + 89) * 0.5)}"/>`).join('')
+                + `<circle cx="${fx(W - 46)}" cy="76" r="20" fill="#f8fafc"/><circle cx="${fx(W - 38)}" cy="70" r="17" fill="${S.sky[0]}"/>` : '';
+            const backdrop = `
+                <defs><linearGradient id="treeSkyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="${S.sky[0]}"/><stop offset="1" stop-color="${S.sky[1]}"/></linearGradient></defs>
+                <rect x="0" y="0" width="${W}" height="${fx(H)}" fill="url(#treeSkyGrad)"/>
+                ${stars}${clouds}
+                <path d="${hill(groundY - 70, 22, 3, 0.6)}" fill="${S.hills[0]}" opacity="0.8"/>
+                <path d="${hill(groundY - 6, 8, 2, 2.1)}" fill="${S.hills[1]}"/>`;
             const sun = S.sun ? `<g opacity="0.9"><circle cx="${fx(W - 34)}" cy="70" r="20" fill="#fde047"/><circle cx="${fx(W - 34)}" cy="70" r="28" fill="#fde047" opacity="0.3"/></g>` : '';
 
             const svg = `
                 <svg width="${W}" height="${fx(H)}" viewBox="0 0 ${W} ${fx(H)}" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">
+                    ${backdrop}
                     ${sun}
-                    <ellipse cx="${fx(cx)}" cy="${fx(groundY + 2)}" rx="${fx(Math.min(W / 2 - 6, Math.max(halfW, 200)))}" ry="16" fill="${S.ground}" opacity="${S.snow ? 0.85 : 0.3}"/>
                     <path d="${trunk}" fill="#8b5a2b"/>
                     <path d="M${fx(cx - tw * 0.08)} ${fx(by + 20)} L${fx(cx - tw * 0.16)} ${fx(groundY - 26)}" stroke="#5c3a1a" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
                     <g fill="${S.dark}" opacity="0.6">${blobs(s * 0.92, 6)}</g>
