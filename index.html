@@ -134,6 +134,23 @@
             to { opacity: 1; transform: none; }
         }
 
+        /* Cây thanh xuân */
+        .tree-leaf { position: absolute; padding: 0; border-radius: 9999px; cursor: pointer; z-index: 2;
+                     animation: leafPop 0.55s cubic-bezier(.2,1.4,.4,1) backwards; transition: transform .2s; background: none; border: 0; }
+        .tree-leaf:hover, .tree-leaf:focus-visible { transform: scale(1.18); z-index: 6; outline: none; }
+        .tree-leaf-in { position: relative; display: block; width: 100%; height: 100%; border-radius: 9999px;
+                        border: 3px solid var(--ring); box-shadow: 0 4px 12px rgba(0,0,0,.28);
+                        background: #fff; transform-origin: 50% -40%; animation: leafSway 4.5s ease-in-out infinite; }
+        .tree-leaf-in img { width: 100%; height: 100%; border-radius: 9999px; object-fit: cover; display: block; }
+        .tree-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
+                     font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; padding: 0 7px;
+                     border-radius: 9999px; background: rgba(255,255,255,.9); color: #14532d; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+        .tree-like { position: absolute; top: -7px; right: -9px; font-size: 10px; font-weight: 700; line-height: 1.6;
+                     padding: 0 5px; border-radius: 9999px; background: #f43f5e; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+        @keyframes leafPop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
+        @keyframes leafSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+        @media (prefers-reduced-motion: reduce) { .tree-leaf, .tree-leaf-in { animation: none; } }
+
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(150, 150, 150, 0.35); border-radius: 99px; }
@@ -306,7 +323,11 @@
             </div>
 
             <div class="flex items-center gap-2">
-                <label for="sortSelect" class="text-xs font-medium text-theme-secondary whitespace-nowrap">Sắp xếp:</label>
+                <div class="flex shrink-0 rounded-2xl border bg-theme-card overflow-hidden text-xs sm:text-sm font-medium" role="group" aria-label="Kiểu xem">
+                    <button type="button" data-view="tree" onclick="setViewMode('tree')" class="px-3 py-2.5 transition" title="Xem dạng cây">🌳 Cây</button>
+                    <button type="button" data-view="grid" onclick="setViewMode('grid')" class="px-3 py-2.5 transition" title="Xem dạng lưới thẻ">▦ Lưới</button>
+                </div>
+                <label for="sortSelect" class="hidden sm:inline text-xs font-medium text-theme-secondary whitespace-nowrap">Sắp xếp:</label>
                 <select id="sortSelect" onchange="renderMemories()" class="px-3 py-2.5 rounded-2xl bg-theme-card border text-xs sm:text-sm font-medium focus:outline-none">
                     <option value="newest">Mới nhất trước</option>
                     <option value="oldest">Cũ nhất trước</option>
@@ -322,6 +343,7 @@
     <!-- Lưới Hiển Thị Các Thẻ Kỷ Niệm -->
     <main class="max-w-6xl mx-auto px-4 sm:px-6 pb-24">
         <div id="memoriesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7"></div>
+        <div id="memoriesTree" class="hidden relative w-full select-none"></div>
 
         <!-- Trạng thái trống -->
         <div id="emptyState" class="hidden text-center py-16 px-4 bg-theme-card border rounded-3xl mt-4">
@@ -1533,14 +1555,30 @@
             const emptyState = document.getElementById('emptyState');
             const filtered = getVisibleMemories();
 
+            const tree = document.getElementById('memoriesTree');
+            updateViewToggle();
+
             if (filtered.length === 0) {
                 grid.innerHTML = '';
+                tree.innerHTML = '';
+                tree.classList.add('hidden');
                 updateEmptyStateText();
                 emptyState.classList.remove('hidden');
                 return;
             }
 
             emptyState.classList.add('hidden');
+
+            if (viewMode === 'tree') {
+                grid.innerHTML = '';
+                grid.classList.add('hidden');
+                tree.classList.remove('hidden');
+                renderTree(filtered);
+                return;
+            }
+            tree.innerHTML = '';
+            tree.classList.add('hidden');
+            grid.classList.remove('hidden');
             const cardStyleClass = appData.theme.cardClass || 'card-polaroid';
 
             grid.innerHTML = filtered.map((mem, idx) => {
@@ -2330,7 +2368,7 @@ ${buildDataContextForAI()}`;
         }
 
         function scrollToMemories() {
-            document.getElementById('memoriesGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById(viewMode === 'tree' ? 'memoriesTree' : 'memoriesGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         function findFriendName(name) {
@@ -3675,6 +3713,149 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             });
             return list;
         }
+
+        /**
+         * =====================================================================
+         * 🌳 CÂY THANH XUÂN
+         * ---------------------------------------------------------------------
+         * Mỗi thẻ là một chiếc lá tròn có ảnh, mọc trên tán cây của lớp A12.
+         * Lá xếp theo lưới tổ ong trong tán hình bầu dục nên không chồng lên nhau;
+         * thẻ đứng đầu theo cách sắp xếp sẽ nằm giữa tán. Bấm lá để mở thẻ.
+         * =====================================================================
+         */
+        const VIEW_KEY = 'a12_view_mode';
+        let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'tree'; } catch (e) { return 'tree'; } })();
+        let treeLastWidth = 0;
+        const LEAF_COLORS = ['#22c55e', '#16a34a', '#84cc16', '#f472b6', '#fb7185', '#facc15', '#10b981'];
+
+        function setViewMode(mode) {
+            viewMode = mode === 'grid' ? 'grid' : 'tree';
+            try { localStorage.setItem(VIEW_KEY, viewMode); } catch (e) { /* bỏ qua */ }
+            renderMemories();
+        }
+
+        function updateViewToggle() {
+            document.querySelectorAll('[data-view]').forEach(btn => {
+                const on = btn.dataset.view === viewMode;
+                btn.classList.toggle('bg-theme-accent', on);
+                btn.classList.toggle('text-white', on);
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        }
+
+        function shortFriendName(name) {
+            const parts = String(name || '').trim().split(/\s+/);
+            return parts[parts.length - 1] || '';
+        }
+
+        // Xếp lá theo lưới tổ ong bên trong tán hình bầu dục → không lá nào đè lên lá nào
+        function treeCells(a, b, d, dy) {
+            const cells = [];
+            const rows = Math.floor(b / dy);
+            for (let r = -rows; r <= rows; r++) {
+                const y = r * dy;
+                const off = (r & 1) ? d / 2 : 0;
+                const k = Math.ceil(a / d) + 1;
+                for (let c = -k; c <= k; c++) {
+                    const x = off + c * d;
+                    const e = (x / a) ** 2 + (y / b) ** 2;
+                    if (e <= 1) cells.push({ x, y, e });
+                }
+            }
+            return cells;
+        }
+
+        function renderTree(list) {
+            const box = document.getElementById('memoriesTree');
+            box.style.position = 'relative';
+            const W = Math.max(300, box.clientWidth || 360);
+            treeLastWidth = W;
+            const n = list.length;
+            const s = W < 480 ? 50 : W < 900 ? 64 : 76;           // cỡ lá
+            const d = s * 1.24;                                    // khoảng cách ngang giữa 2 lá
+            const dy = Math.max(d * 0.87, s + 16);                 // khoảng cách dọc (chừa chỗ ghi tên)
+            const ratio = 0.72;
+            const aMax = Math.max(d, W / 2 - s / 2 - 10);
+            let a, b;
+            if (treeCells(aMax, aMax * ratio, d, dy).length >= n) {
+                let lo = d * 0.6, hi = aMax;                       // ít thẻ → cây nhỏ, tròn trịa
+                for (let k = 0; k < 24; k++) {
+                    const mid = (lo + hi) / 2;
+                    if (treeCells(mid, mid * ratio, d, dy).length >= n) hi = mid; else lo = mid;
+                }
+                a = hi; b = hi * ratio;
+            } else {
+                a = aMax; b = aMax * ratio;                        // nhiều thẻ → cây cao lên
+                while (treeCells(a, b, d, dy).length < n) b += dy / 2;
+            }
+            const cells = treeCells(a, b, d, dy).sort((p, q) => p.e - q.e || p.y - q.y || p.x - q.x).slice(0, n);
+            const minY = Math.min(...cells.map(c => c.y)), maxY = Math.max(...cells.map(c => c.y));
+            const minX = Math.min(...cells.map(c => c.x)), maxX = Math.max(...cells.map(c => c.x));
+            const cx = W / 2;
+            const cy = -minY + s / 2 + s * 0.9 + 8;                 // chừa chỗ cho tán phía trên
+            const canopyBottom = cy + maxY + s / 2;
+            const trunkH = Math.max(130, s * 2.6);
+            const groundY = canopyBottom + trunkH;
+            const H = groundY + 30;
+            const tw = s * 1.1;
+            const pts = cells.map((c, i) => ({ m: list[i], i, x: cx + c.x, y: cy + c.y }));
+
+            const fx = v => v.toFixed(1);
+            const halfW = Math.max((maxX - minX) / 2, s);
+            const halfH = Math.max((maxY - minY) / 2, s / 2);
+            const midY = cy + (minY + maxY) / 2;
+            const blobs = (r, dyOff) => pts.map(p => `<circle cx="${fx(p.x)}" cy="${fx(p.y + dyOff)}" r="${fx(r)}"/>`).join('')
+                + `<ellipse cx="${fx(cx)}" cy="${fx(midY + dyOff)}" rx="${fx(halfW + r * 0.3)}" ry="${fx(halfH + r * 0.3)}"/>`;
+            const by = canopyBottom - s * 0.6;
+            const boughs = [[-0.75, 0.1], [0.75, -0.05], [-0.4, -0.6], [0.35, -0.7], [0, -0.35]].map(([dx, dyy]) => {
+                const ex = cx + halfW * dx, ey = midY + halfH * dyy;
+                return `<path d="M${fx(cx)} ${fx(by)} C${fx(cx)} ${fx((by + ey) / 2)} ${fx(ex)} ${fx(by - (by - ey) * 0.35)} ${fx(ex)} ${fx(ey)}"/>`;
+            }).join('');
+            const trunk = `M${fx(cx - tw * 0.3)} ${fx(by)} L${fx(cx - tw * 0.48)} ${fx(groundY - 22)} Q${fx(cx - tw * 0.8)} ${fx(groundY)} ${fx(cx - tw * 1.4)} ${fx(groundY)} `
+                + `L${fx(cx + tw * 1.4)} ${fx(groundY)} Q${fx(cx + tw * 0.8)} ${fx(groundY)} ${fx(cx + tw * 0.48)} ${fx(groundY - 22)} L${fx(cx + tw * 0.3)} ${fx(by)} Z`;
+
+            const svg = `
+                <svg width="${W}" height="${fx(H)}" viewBox="0 0 ${W} ${fx(H)}" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">
+                    <ellipse cx="${fx(cx)}" cy="${fx(groundY + 2)}" rx="${fx(Math.min(halfW * 0.9, 240))}" ry="14" fill="#22c55e" opacity="0.28"/>
+                    <path d="${trunk}" fill="#8b5a2b"/>
+                    <path d="M${fx(cx - tw * 0.08)} ${fx(by + 20)} L${fx(cx - tw * 0.16)} ${fx(groundY - 26)}" stroke="#5c3a1a" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <g fill="#15803d" opacity="0.55">${blobs(s * 0.92, 6)}</g>
+                    <g fill="#4ade80" opacity="0.55">${blobs(s * 0.8, -4)}</g>
+                    <g stroke="#6b4421" stroke-width="${fx(s * 0.18)}" stroke-linecap="round" fill="none" opacity="0.85">${boughs}</g>
+                    <text x="${fx(cx)}" y="${fx(canopyBottom + trunkH * 0.55)}" text-anchor="middle" dominant-baseline="middle"
+                          font-size="${fx(Math.max(18, s * 0.42))}" font-weight="800" fill="#fff7ed" style="letter-spacing:1px">A12</text>
+                </svg>`;
+
+            const likesOf = id => (typeof likeCounts !== 'undefined' && likeCounts[id]) || 0;
+            const leaves = pts.map(p => {
+                const m = p.m;
+                const ring = (m.cardTheme && m.cardTheme.accent) || LEAF_COLORS[p.i % LEAF_COLORS.length];
+                const likes = likesOf(m.id);
+                return `
+                    <button type="button" class="tree-leaf" data-id="${escapeHtml(m.id)}" onclick="openLightbox(this.dataset.id)"
+                            title="${escapeHtml(m.friendName + ' – ' + m.title)}" aria-label="${escapeHtml(m.friendName + ': ' + m.title)}"
+                            style="left:${fx(p.x - s / 2)}px;top:${fx(p.y - s / 2)}px;width:${s}px;height:${s}px;animation-delay:${Math.min(p.i * 25, 1200)}ms">
+                        <span class="tree-leaf-in" style="--ring:${escapeHtml(ring)};animation-delay:-${(p.i * 0.37 % 4.5).toFixed(2)}s">
+                            <img src="${escapeHtml(safeImageSrc(m.image, 'placeholder.svg'))}" loading="lazy" alt=""
+                                 onerror="this.onerror=null;this.src='placeholder.svg'">
+                            ${likes ? `<span class="tree-like">❤️${likes}</span>` : ''}
+                            <span class="tree-name">${escapeHtml(shortFriendName(m.friendName))}</span>
+                        </span>
+                    </button>`;
+            }).join('');
+
+            box.style.height = `${Math.ceil(H)}px`;
+            box.innerHTML = svg + leaves;
+        }
+
+        let treeResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(treeResizeTimer);
+            treeResizeTimer = setTimeout(() => {
+                const w = document.getElementById('memoriesTree').clientWidth;
+                if (viewMode === 'tree' && w && w !== treeLastWidth) { treeLastWidth = w; renderMemories(); }
+            }, 200);
+        });
 
         // Khởi chạy ứng dụng khi tải trang
         window.onload = () => {
