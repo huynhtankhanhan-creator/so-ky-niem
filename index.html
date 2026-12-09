@@ -150,6 +150,22 @@
         @keyframes leafPop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
         @keyframes leafSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 
+        /* Nền trang theo dịp lễ / mùa (mỗi người tự chỉnh trên máy mình) */
+        #pageBg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+        #pageBg .bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; transition: background .6s ease; }
+        #pageBg .bg-dim { position: absolute; inset: 0; }
+        #pageBg .bg-fall { position: absolute; top: -40px; line-height: 1; opacity: .85; animation: bgFall var(--dur) linear var(--delay) infinite; }
+        @keyframes bgFall {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            50% { transform: translate(var(--dx), 55vh) rotate(180deg); }
+            100% { transform: translate(calc(var(--dx) * -0.5), 110vh) rotate(360deg); }
+        }
+        .bg-tile { position: relative; border-radius: 16px; height: 64px; overflow: hidden; border: 2px solid transparent; cursor: pointer;
+                   display: flex; align-items: flex-end; padding: 6px 8px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); text-align: left; }
+        .bg-tile.on { border-color: var(--accent-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 35%, transparent); }
+        .bg-tile .em { position: absolute; top: 6px; right: 8px; font-size: 18px; text-shadow: none; }
+        @media (prefers-reduced-motion: reduce) { #pageBg .bg-fall { display: none; } }
+
         /* Máy nghe nhạc A12 */
         .music-fab { position: fixed; left: 20px; bottom: 20px; z-index: 41; width: 52px; height: 52px; border-radius: 9999px;
                      border: 2px solid rgba(255,255,255,.5); cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -283,6 +299,12 @@
             </div>
 
             <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Nút chỉnh nền trang (ai cũng dùng được, chỉ đổi trên máy mình) -->
+                <button onclick="openBgModal()" class="px-3 py-2 rounded-xl bg-theme-card border hover:opacity-90 transition flex items-center gap-1.5 text-xs sm:text-sm font-medium shadow-sm" title="Đổi nền trang theo ý bạn">
+                    <span>🖼️</span>
+                    <span class="hidden md:inline">Nền</span>
+                </button>
+
                 <!-- Nút Trình chiếu (ai cũng dùng được) -->
                 <button onclick="openSlideshow()" class="px-3 py-2 rounded-xl bg-theme-card border hover:opacity-90 transition flex items-center gap-1.5 text-xs sm:text-sm font-medium shadow-sm" title="Trình chiếu kỷ niệm toàn màn hình">
                     <span>🎬</span>
@@ -970,6 +992,65 @@
                     <button type="button" onclick="showBulkStep('input')" class="px-4 py-2.5 rounded-xl border text-sm font-medium hover:bg-black/5" style="border-color: var(--border-color);">← Sửa danh sách</button>
                     <button type="button" id="bulkSaveBtn" onclick="saveBulkDrafts()" class="px-5 py-2.5 rounded-xl bg-theme-accent text-white text-sm font-semibold shadow-md hover:brightness-110 disabled:opacity-50">Lưu tất cả</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- NỀN TRANG: TỰ ĐỘNG THEO DỊP LỄ / MÙA + MỖI NGƯỜI TỰ CHỈNH              -->
+    <!-- ===================================================================== -->
+    <div id="pageBg" aria-hidden="true"><div class="bg-img" id="pageBgImg"></div><div class="bg-dim" id="pageBgDim"></div><div id="pageBgFall"></div></div>
+
+    <div id="bgModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onclick="if(event.target===this) closeBgModal()">
+        <div class="bg-theme-card border rounded-3xl w-full max-w-lg p-5 sm:p-6 shadow-2xl animate-fade-up max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-color);">
+                <h2 class="heading-font text-xl font-bold">🖼️ Nền Trang Của Bạn</h2>
+                <button onclick="closeBgModal()" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10">✕</button>
+            </div>
+            <p class="text-xs text-theme-secondary mt-3">Nền chỉ đổi trên máy của bạn, không ảnh hưởng tới người khác.</p>
+
+            <button type="button" id="bgAutoBtn" onclick="setBgMode('auto')" class="mt-3 w-full p-3 rounded-2xl border text-left text-sm transition">
+                <div class="font-bold">✨ Tự động theo dịp lễ & mùa</div>
+                <div id="bgAutoNow" class="text-xs text-theme-secondary mt-0.5"></div>
+            </button>
+
+            <div class="mt-4 text-xs font-bold uppercase tracking-wide text-theme-secondary">Dịp lễ</div>
+            <div id="bgOccasionGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
+            <div class="mt-4 text-xs font-bold uppercase tracking-wide text-theme-secondary">Mùa & phong cách</div>
+            <div id="bgStyleGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
+
+            <div class="mt-4 p-3 rounded-2xl border space-y-3" style="border-color: var(--border-color);">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm font-bold">🎨 Tự chọn</div>
+                    <button type="button" onclick="setBgMode('custom')" id="bgCustomBtn" class="px-3 py-1.5 rounded-xl border text-xs font-semibold">Dùng nền này</button>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="text-theme-secondary w-14">Màu</span>
+                    <input type="color" id="bgC1" class="w-10 h-8 rounded border-0 bg-transparent cursor-pointer">
+                    <input type="color" id="bgC2" class="w-10 h-8 rounded border-0 bg-transparent cursor-pointer">
+                    <input type="color" id="bgC3" class="w-10 h-8 rounded border-0 bg-transparent cursor-pointer">
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="text-theme-secondary w-14">Icon rơi</span>
+                    <input type="text" id="bgEmoji" maxlength="16" placeholder="vd: 🌸✨💖" class="flex-1 min-w-0 px-3 py-2 rounded-xl border bg-transparent text-sm" style="border-color: var(--border-color);">
+                </div>
+                <div class="flex items-center gap-2 text-xs flex-wrap">
+                    <span class="text-theme-secondary w-14">Ảnh nền</span>
+                    <label class="px-3 py-2 rounded-xl border cursor-pointer font-semibold" style="border-color: var(--border-color);">📷 Chọn ảnh
+                        <input type="file" accept="image/*" class="hidden" onchange="pickBgImage(event)">
+                    </label>
+                    <button type="button" id="bgImgClear" onclick="clearBgImage()" class="px-3 py-2 rounded-xl border font-semibold hidden" style="border-color: var(--border-color);">Bỏ ảnh</button>
+                </div>
+            </div>
+
+            <div class="mt-4 space-y-3 text-xs">
+                <label class="flex items-center gap-3">
+                    <span class="w-24 text-theme-secondary">Độ dịu của nền</span>
+                    <input type="range" id="bgDim" min="0" max="85" class="flex-1">
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="bgFallToggle" class="w-4 h-4"> <span>Hiệu ứng rơi (hoa, lá, tuyết…)</span>
+                </label>
             </div>
         </div>
     </div>
@@ -2101,6 +2182,7 @@
             if (e.key === 'Escape') {
                 closeSlideshow();
                 closeHistoryModal();
+                closeBgModal();
                 closeMemoryModal();
                 closeHeaderEditModal();
                 closeThemeDrawer();
@@ -4350,6 +4432,187 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const b = document.getElementById('slideMuteBtn');
             if (b) b.textContent = slideAudio && slideAudio.muted ? '🔇' : '🔊';
         }
+
+        /**
+         * =====================================================================
+         * 🖼️ NỀN TRANG THEO DỊP LỄ / MÙA
+         * ---------------------------------------------------------------------
+         * Mặc định "Tự động": gần dịp lễ thì hiện nền lễ (Tết, Valentine, 8/3,
+         * Trung Thu, Khai giảng, 20/10, Halloween, 20/11, Giáng sinh, Năm mới),
+         * còn lại theo mùa. Mỗi người tự chọn nền / màu / icon / ảnh riêng —
+         * lưu trên máy họ (localStorage 'a12_bg'), không đổi giao diện chung.
+         * =====================================================================
+         */
+        const BG_PRESETS = {
+            tet:       { label: 'Tết', emoji: '🧧', colors: ['#b91c1c', '#ea580c', '#fbbf24'], fall: ['🌸', '🧧', '🏮', '✨'], greet: 'Chúc mừng năm mới! An khang thịnh vượng 🧧' },
+            valentine: { label: 'Valentine', emoji: '💘', colors: ['#db2777', '#fb7185', '#fecdd3'], fall: ['💕', '💖', '🌹'], greet: 'Happy Valentine 💘' },
+            pn83:      { label: '8/3', emoji: '💐', colors: ['#a855f7', '#f472b6', '#fde2f3'], fall: ['💐', '🌷', '🌸'], greet: 'Chúc mừng ngày 8/3 💐' },
+            trungthu:  { label: 'Trung Thu', emoji: '🏮', colors: ['#1e1b4b', '#9a3412', '#f59e0b'], fall: ['🏮', '🥮', '⭐'], greet: 'Trung Thu vui vẻ 🥮' },
+            khaigiang: { label: 'Khai giảng', emoji: '📚', colors: ['#1d4ed8', '#60a5fa', '#fef3c7'], fall: ['📚', '✏️', '🎒'], greet: 'Chào năm học mới 📚' },
+            pn2010:    { label: '20/10', emoji: '🌹', colors: ['#be185d', '#f472b6', '#ffe4e6'], fall: ['🌹', '💐', '💗'], greet: 'Chúc mừng ngày Phụ nữ Việt Nam 20/10 🌹' },
+            halloween: { label: 'Halloween', emoji: '🎃', colors: ['#1c1917', '#7c2d12', '#f97316'], fall: ['🎃', '🦇', '👻'], greet: 'Happy Halloween 🎃' },
+            nhagiao:   { label: '20/11', emoji: '📖', colors: ['#0f766e', '#eab308', '#fef9c3'], fall: ['💐', '🌻', '📖'], greet: 'Tri ân thầy cô nhân ngày Nhà giáo Việt Nam 20/11 💐' },
+            noel:      { label: 'Giáng sinh', emoji: '🎄', colors: ['#14532d', '#b91c1c', '#fef2f2'], fall: ['❄️', '🎄', '🎁', '⭐'], greet: 'Merry Christmas 🎄' },
+            namnoi:    { label: 'Năm mới', emoji: '🎆', colors: ['#0f172a', '#6d28d9', '#db2777'], fall: ['🎆', '✨', '🎉'], greet: 'Happy New Year 🎆' },
+            xuan:      { label: 'Mùa xuân', emoji: '🌸', colors: ['#f9a8d4', '#86efac', '#e0f2fe'], fall: ['🌸', '🌸', '🌱'], style: true },
+            ha:        { label: 'Mùa hạ', emoji: '☀️', colors: ['#0ea5e9', '#fde047', '#e0f2fe'], fall: ['🍃', '🌻', '🦋'], style: true },
+            thu:       { label: 'Mùa thu', emoji: '🍂', colors: ['#b45309', '#f59e0b', '#fef3c7'], fall: ['🍂', '🍁'], style: true },
+            dong:      { label: 'Mùa đông', emoji: '❄️', colors: ['#1e3a8a', '#64748b', '#e2e8f0'], fall: ['❄️', '❄️', '✨'], style: true },
+            galaxy:    { label: 'Ngân hà', emoji: '🌌', colors: ['#0b1026', '#4c1d95', '#0ea5e9'], fall: ['✨', '⭐', '🌠'], style: true },
+            sunset:    { label: 'Hoàng hôn', emoji: '🌇', colors: ['#f97316', '#db2777', '#7c3aed'], fall: ['✨'], style: true },
+            ocean:     { label: 'Biển', emoji: '🌊', colors: ['#0369a1', '#06b6d4', '#a5f3fc'], fall: ['🫧', '🐚'], style: true },
+            candy:     { label: 'Kẹo ngọt', emoji: '🍭', colors: ['#f9a8d4', '#c4b5fd', '#a5f3fc'], fall: ['🍬', '🍭', '💗'], style: true },
+            none:      { label: 'Nền gốc', emoji: '⬜', colors: null, fall: [], style: true }
+        };
+        // Tết Nguyên Đán & Trung Thu theo âm lịch (ngày dương lịch tương ứng)
+        const TET_DATES = { 2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13', 2030: '2030-02-03', 2031: '2031-01-23' };
+        const TRUNGTHU_DATES = { 2026: '2026-09-25', 2027: '2027-09-15', 2028: '2028-10-03', 2029: '2029-09-22', 2030: '2030-09-12', 2031: '2031-10-01' };
+        const BG_KEY = 'a12_bg';
+
+        function dayDiff(a, b) { return Math.round((a - b) / 86400000); }
+        function localDate(str) { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d); }
+        function autoBgKey(now = new Date()) {
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const y = today.getFullYear(), m = today.getMonth() + 1, d = today.getDate();
+            const near = (str, before, after) => { if (!str) return false; const k = dayDiff(today, localDate(str)); return k >= -before && k <= after; };
+            if (near(TET_DATES[y], 10, 7) || near(TET_DATES[y + 1], 10, 7)) return 'tet';
+            if (near(TRUNGTHU_DATES[y], 7, 2)) return 'trungthu';
+            const md = m * 100 + d;
+            if (md >= 1230 || md <= 102) return 'namnoi';
+            if (md >= 1218 && md <= 1226) return 'noel';
+            if (md >= 1115 && md <= 1120) return 'nhagiao';
+            if ((md >= 1028 && md <= 1031) || md === 1101) return 'halloween';
+            if (md >= 1017 && md <= 1020) return 'pn2010';
+            if (md >= 903 && md <= 906) return 'khaigiang';
+            if (md >= 305 && md <= 308) return 'pn83';
+            if (md >= 210 && md <= 214) return 'valentine';
+            return m >= 2 && m <= 4 ? 'xuan' : m >= 5 && m <= 7 ? 'ha' : m >= 8 && m <= 10 ? 'thu' : 'dong';
+        }
+
+        let bgPrefs = { mode: 'auto', dim: 45, fall: true, custom: { c1: '#f472b6', c2: '#8b5cf6', c3: '#38bdf8', emoji: '✨💖', image: '' } };
+        try {
+            const p = JSON.parse(localStorage.getItem(BG_KEY) || 'null');
+            if (p && typeof p === 'object') bgPrefs = { ...bgPrefs, ...p, custom: { ...bgPrefs.custom, ...(p.custom || {}) } };
+        } catch (e) { /* bỏ qua */ }
+        function saveBgPrefs() {
+            try { localStorage.setItem(BG_KEY, JSON.stringify(bgPrefs)); return true; }
+            catch (e) { showToast('Máy hết chỗ lưu ảnh nền, hãy chọn ảnh nhỏ hơn.', '⚠️'); return false; }
+        }
+        const HEX = /^#[0-9a-fA-F]{6}$/;
+        function splitEmoji(str) {
+            try { return [...new Intl.Segmenter('vi', { granularity: 'grapheme' }).segment(str)].map(x => x.segment).filter(x => x.trim()); }
+            catch (e) { return [...str].filter(x => x.trim()); }
+        }
+        function currentBg() {
+            if (bgPrefs.mode === 'custom') {
+                const c = bgPrefs.custom;
+                return { label: 'Tự chọn', colors: [c.c1, c.c2, c.c3].map(x => HEX.test(x) ? x : '#888888'), fall: splitEmoji(c.emoji || '').slice(0, 6), image: c.image };
+            }
+            const key = bgPrefs.mode === 'auto' || !BG_PRESETS[bgPrefs.mode] ? autoBgKey() : bgPrefs.mode;
+            return { key, ...BG_PRESETS[key] };
+        }
+        function gradientOf(c) {
+            return `radial-gradient(circle at 15% 10%, ${c[2]}aa 0, transparent 45%), radial-gradient(circle at 85% 90%, ${c[0]}cc 0, transparent 55%), linear-gradient(160deg, ${c[0]}, ${c[1]} 55%, ${c[2]})`;
+        }
+
+        function applyPageBg() {
+            const bg = currentBg();
+            const img = document.getElementById('pageBgImg');
+            const dim = document.getElementById('pageBgDim');
+            const fallBox = document.getElementById('pageBgFall');
+            const hasImage = bg.image && /^data:image\//.test(bg.image);
+            if (!bg.colors && !hasImage) {
+                img.style.background = 'none'; dim.style.background = 'none'; fallBox.innerHTML = ''; return;
+            }
+            img.style.background = hasImage ? `center / cover no-repeat url("${bg.image}")` : gradientOf(bg.colors);
+            // Phủ một lớp màu nền của giao diện để chữ luôn dễ đọc
+            dim.style.background = `color-mix(in srgb, var(--bg-color) ${Math.min(85, Math.max(0, bgPrefs.dim))}%, transparent)`;
+            const items = bgPrefs.fall ? (bg.fall || []) : [];
+            const count = items.length ? (window.innerWidth < 640 ? 12 : 20) : 0;
+            fallBox.innerHTML = Array.from({ length: count }, (_, i) => {
+                const dur = 9 + seeded(i + 101) * 10;
+                return `<span class="bg-fall" style="left:${(seeded(i + 103) * 100).toFixed(1)}%;font-size:${(14 + seeded(i + 107) * 14).toFixed(0)}px;--dx:${((seeded(i + 109) * 2 - 1) * 60).toFixed(0)}px;--dur:${dur.toFixed(1)}s;--delay:-${(seeded(i + 113) * dur).toFixed(1)}s">${escapeHtml(items[i % items.length])}</span>`;
+            }).join('');
+        }
+
+        function bgTileHtml(key, p) {
+            const active = bgPrefs.mode === key;
+            const bgStyle = p.colors ? gradientOf(p.colors) : 'var(--bg-color)';
+            return `<button type="button" class="bg-tile ${active ? 'on' : ''}" style="background:${bgStyle};${p.colors ? '' : 'color:var(--text-primary);text-shadow:none;border-color:var(--border-color)'}" onclick="setBgMode('${key}')">
+                <span class="em">${p.emoji}</span><span>${escapeHtml(p.label)}</span></button>`;
+        }
+        function renderBgModal() {
+            const autoKey = autoBgKey();
+            const auto = BG_PRESETS[autoKey];
+            document.getElementById('bgAutoNow').textContent = `Hôm nay: ${auto.emoji} ${auto.label}`;
+            const autoBtn = document.getElementById('bgAutoBtn');
+            autoBtn.style.borderColor = bgPrefs.mode === 'auto' ? 'var(--accent-color)' : 'var(--border-color)';
+            autoBtn.style.boxShadow = bgPrefs.mode === 'auto' ? '0 0 0 3px color-mix(in srgb, var(--accent-color) 30%, transparent)' : 'none';
+            const entries = Object.entries(BG_PRESETS);
+            document.getElementById('bgOccasionGrid').innerHTML = entries.filter(([, p]) => !p.style).map(([k, p]) => bgTileHtml(k, p)).join('');
+            document.getElementById('bgStyleGrid').innerHTML = entries.filter(([, p]) => p.style).map(([k, p]) => bgTileHtml(k, p)).join('');
+            const c = bgPrefs.custom;
+            document.getElementById('bgC1').value = HEX.test(c.c1) ? c.c1 : '#f472b6';
+            document.getElementById('bgC2').value = HEX.test(c.c2) ? c.c2 : '#8b5cf6';
+            document.getElementById('bgC3').value = HEX.test(c.c3) ? c.c3 : '#38bdf8';
+            document.getElementById('bgEmoji').value = c.emoji || '';
+            document.getElementById('bgImgClear').classList.toggle('hidden', !c.image);
+            const cb = document.getElementById('bgCustomBtn');
+            cb.textContent = bgPrefs.mode === 'custom' ? '✓ Đang dùng' : 'Dùng nền này';
+            cb.style.borderColor = bgPrefs.mode === 'custom' ? 'var(--accent-color)' : 'var(--border-color)';
+            document.getElementById('bgDim').value = bgPrefs.dim;
+            document.getElementById('bgFallToggle').checked = !!bgPrefs.fall;
+        }
+        function openBgModal() { renderBgModal(); document.getElementById('bgModal').classList.replace('hidden', 'flex'); }
+        function closeBgModal() { document.getElementById('bgModal').classList.replace('flex', 'hidden'); }
+        function setBgMode(mode) {
+            bgPrefs.mode = mode;
+            saveBgPrefs(); applyPageBg(); renderBgModal();
+        }
+        function updateCustomBg() {
+            bgPrefs.custom.c1 = document.getElementById('bgC1').value;
+            bgPrefs.custom.c2 = document.getElementById('bgC2').value;
+            bgPrefs.custom.c3 = document.getElementById('bgC3').value;
+            bgPrefs.custom.emoji = document.getElementById('bgEmoji').value.slice(0, 16);
+            bgPrefs.mode = 'custom';
+            saveBgPrefs(); applyPageBg(); renderBgModal();
+        }
+        async function pickBgImage(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            try {
+                const old = bgPrefs.custom.image;
+                bgPrefs.custom.image = await compressImageFile(file, 1280, 0.72);
+                bgPrefs.mode = 'custom';
+                if (!saveBgPrefs()) { bgPrefs.custom.image = old; return; }
+                applyPageBg(); renderBgModal();
+                showToast('Đã đặt ảnh làm nền!', '🖼️');
+            } catch (e) { showToast('Không đọc được ảnh này.', '⚠️'); }
+        }
+        function clearBgImage() { bgPrefs.custom.image = ''; saveBgPrefs(); applyPageBg(); renderBgModal(); }
+
+        (function initPageBg() {
+            ['bgC1', 'bgC2', 'bgC3'].forEach(id => document.getElementById(id).addEventListener('input', updateCustomBg));
+            document.getElementById('bgEmoji').addEventListener('change', updateCustomBg);
+            document.getElementById('bgDim').addEventListener('input', e => { bgPrefs.dim = +e.target.value; saveBgPrefs(); applyPageBg(); });
+            document.getElementById('bgFallToggle').addEventListener('change', e => { bgPrefs.fall = e.target.checked; saveBgPrefs(); applyPageBg(); });
+            applyPageBg();
+            // Lời chúc mỗi dịp lễ (1 lần / ngày)
+            const bg = currentBg();
+            const greet = bg.key && BG_PRESETS[bg.key] && BG_PRESETS[bg.key].greet;
+            if (greet) {
+                const stamp = new Date().toDateString();
+                try {
+                    if (localStorage.getItem('a12_bg_greet') !== stamp) {
+                        localStorage.setItem('a12_bg_greet', stamp);
+                        setTimeout(() => showToast(greet, BG_PRESETS[bg.key].emoji), 1500);
+                    }
+                } catch (e) { /* bỏ qua */ }
+            }
+            let bgResizeTimer = null;
+            window.addEventListener('resize', () => { clearTimeout(bgResizeTimer); bgResizeTimer = setTimeout(applyPageBg, 300); });
+        })();
 
         // Khởi chạy ứng dụng khi tải trang
         window.onload = () => {
