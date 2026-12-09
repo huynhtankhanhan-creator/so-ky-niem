@@ -165,6 +165,30 @@
         .bg-tile.on { border-color: var(--accent-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 35%, transparent); }
         .bg-tile .em { position: absolute; top: 6px; right: 8px; font-size: 18px; text-shadow: none; }
         @media (prefers-reduced-motion: reduce) { #pageBg .bg-fall { display: none; } }
+        /* Mái trường + các bạn đi dạo */
+        #pageBgSchool { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(760px, 96vw); }
+        #pageBgSchool svg { display: block; width: 100%; height: auto; }
+        #walkLayer { position: fixed; left: 0; right: 0; bottom: 0; height: 116px; z-index: 25; pointer-events: none; overflow: hidden; }
+        .walker { position: absolute; bottom: 4px; left: 0; width: 44px; pointer-events: auto; cursor: pointer;
+                  animation: walkAcross var(--dur) linear forwards; }
+        .walker.back { animation-name: walkBack; }
+        @keyframes walkAcross { from { transform: translateX(-90px); } to { transform: translateX(calc(100vw + 90px)); } }
+        @keyframes walkBack { from { transform: translateX(calc(100vw + 90px)); } to { transform: translateX(-90px); } }
+        .walker-in { position: relative; animation: walkBob .5s ease-in-out infinite alternate; }
+        @keyframes walkBob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+        .walker-name { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; white-space: nowrap;
+                       font-size: 10px; font-weight: 700; line-height: 1.5; padding: 0 6px; border-radius: 9999px; background: rgba(255,255,255,.92); color: #1e3a8a; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+        .walker-head { position: relative; z-index: 1; width: 28px; height: 28px; margin: 0 auto -3px; border-radius: 9999px; overflow: hidden; border: 2px solid #fff;
+                       box-shadow: 0 1px 4px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; }
+        .walker-head img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .walker svg { display: block; margin: 0 auto; overflow: visible; }
+        .walker.back svg { transform: scaleX(-1); }
+        .walker .lg { transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .5s ease-in-out infinite alternate; }
+        .walker .lg2 { animation-direction: alternate-reverse; }
+        .walker .ar { transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .5s ease-in-out infinite alternate-reverse; }
+        @keyframes legSwing { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+        .walker:hover .walker-name { background: #fde047; }
+        @media (prefers-reduced-motion: reduce) { #walkLayer { display: none; } }
 
         /* Máy nghe nhạc A12 */
         .music-fab { position: fixed; left: 20px; bottom: 20px; z-index: 41; width: 52px; height: 52px; border-radius: 9999px;
@@ -999,7 +1023,8 @@
     <!-- ===================================================================== -->
     <!-- NỀN TRANG: TỰ ĐỘNG THEO DỊP LỄ / MÙA + MỖI NGƯỜI TỰ CHỈNH              -->
     <!-- ===================================================================== -->
-    <div id="pageBg" aria-hidden="true"><div class="bg-img" id="pageBgImg"></div><div class="bg-dim" id="pageBgDim"></div><div id="pageBgFall"></div></div>
+    <div id="pageBg" aria-hidden="true"><div class="bg-img" id="pageBgImg"></div><div id="pageBgSchool"></div><div class="bg-dim" id="pageBgDim"></div><div id="pageBgFall"></div></div>
+    <div id="walkLayer"></div>
 
     <div id="bgModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onclick="if(event.target===this) closeBgModal()">
         <div class="bg-theme-card border rounded-3xl w-full max-w-lg p-5 sm:p-6 shadow-2xl animate-fade-up max-h-[88vh] overflow-y-auto">
@@ -1050,6 +1075,12 @@
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" id="bgFallToggle" class="w-4 h-4"> <span>Hiệu ứng rơi (hoa, lá, tuyết…)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="bgSchoolToggle" class="w-4 h-4"> <span>🏫 Mái trường phía dưới</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="bgWalkToggle" class="w-4 h-4"> <span>🚶 Các bạn trong lớp đi dạo (bấm vào bạn nào để mở kỷ niệm)</span>
                 </label>
             </div>
         </div>
@@ -4433,6 +4464,119 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             if (b) b.textContent = slideAudio && slideAudio.muted ? '🔇' : '🔊';
         }
 
+
+        /**
+         * =====================================================================
+         * 🏫 MÁI TRƯỜNG + 🚶 CÁC BẠN ĐI DẠO
+         * ---------------------------------------------------------------------
+         * Mỗi lúc chỉ 2–3 bạn đi (để không rối). App xáo trộn danh sách cả lớp,
+         * cho từng bạn đi lần lượt, hết lượt mới xáo lại → ai cũng được đi.
+         * Mặt = ảnh kỷ niệm của bạn đó (không có ảnh thì hiện chữ cái đầu).
+         * =====================================================================
+         */
+        const SCHOOL_SVG = `
+            <svg viewBox="0 0 600 220" aria-hidden="true">
+                <ellipse cx="70" cy="150" rx="46" ry="52" fill="#16a34a"/><rect x="64" y="170" width="12" height="44" fill="#7c4a1e"/>
+                <ellipse cx="535" cy="150" rx="44" ry="50" fill="#15803d"/><rect x="529" y="168" width="12" height="46" fill="#7c4a1e"/>
+                <rect x="95" y="96" width="410" height="118" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+                <polygon points="82,98 300,56 518,98" fill="#dc2626"/>
+                <rect x="258" y="52" width="84" height="162" fill="#fcd34d" stroke="#d97706" stroke-width="2"/>
+                <polygon points="248,54 300,16 352,54" fill="#b91c1c"/>
+                <circle cx="300" cy="76" r="13" fill="#fff" stroke="#92400e" stroke-width="2"/>
+                <path d="M300 76 v-8 M300 76 h6" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+                <rect x="266" y="98" width="68" height="16" rx="3" fill="#1d4ed8"/>
+                <text x="300" y="110" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="sans-serif">TRƯỜNG THPT</text>
+                <rect x="284" y="166" width="32" height="48" rx="3" fill="#92400e"/>
+                ${[0, 1].map(r => [0, 1, 2, 3].map(c => `<rect x="${112 + c * 34}" y="${118 + r * 44}" width="22" height="26" rx="2" fill="#93c5fd" stroke="#fff" stroke-width="2"/><rect x="${372 + c * 34}" y="${118 + r * 44}" width="22" height="26" rx="2" fill="#93c5fd" stroke="#fff" stroke-width="2"/>`).join('')).join('')}
+                <line x1="560" y1="40" x2="560" y2="214" stroke="#64748b" stroke-width="3"/>
+                <rect x="561" y="42" width="34" height="22" fill="#da251d"/>
+                <polygon points="578,47 580,52 585,52 581,55 583,60 578,57 573,60 575,55 571,52 576,52" fill="#ffde00"/>
+                <rect x="0" y="212" width="600" height="8" fill="#a3a3a3"/>
+            </svg>`;
+
+        const WALKER_COLORS = ['#f472b6', '#60a5fa', '#34d399', '#f59e0b', '#a78bfa', '#fb7185', '#22d3ee', '#facc15'];
+        let walkQueue = [];
+        let walkActive = 0;
+        let walkTimer = null;
+
+        function walkPeople() {
+            const map = new Map();
+            appData.memories.forEach(m => {
+                const name = String(m.friendName || '').trim();
+                if (!name) return;
+                const real = !!m.image && !/placeholder/i.test(m.image);
+                const cur = map.get(name);
+                if (!cur || (!cur.real && real)) map.set(name, { name, id: m.id, image: real ? m.image : '', real });
+            });
+            return [...map.values()];
+        }
+        function shuffleArr(a) {
+            for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+            return a;
+        }
+        function nextWalker() {
+            if (!walkQueue.length) walkQueue = shuffleArr(walkPeople());
+            return walkQueue.pop();
+        }
+        function walkerSvg(i) {
+            const skirt = i % 2 === 1;
+            const bag = WALKER_COLORS[(i * 3) % WALKER_COLORS.length];
+            const legs = skirt
+                ? `<path d="M11 31 L29 31 L32 43 L8 43 Z" fill="#1e3a8a"/>
+                   <rect class="lg" x="13" y="42" width="5" height="12" rx="2" fill="#f1c7a3"/><rect class="lg lg2" x="22" y="42" width="5" height="12" rx="2" fill="#f1c7a3"/>`
+                : `<rect class="lg" x="12" y="31" width="7" height="22" rx="3" fill="#1e3a8a"/><rect class="lg lg2" x="21" y="31" width="7" height="22" rx="3" fill="#1e3a8a"/>`;
+            return `<svg width="40" height="58" viewBox="0 0 40 58" aria-hidden="true">
+                <rect x="3" y="8" width="10" height="17" rx="3" fill="${bag}"/>
+                <rect class="ar" x="7" y="8" width="5" height="16" rx="2.5" fill="#f8fafc" stroke="#cbd5e1"/>
+                ${legs}
+                <rect x="10" y="4" width="20" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+                <path d="M17 4 L20 10 L23 4" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+                <rect class="ar" x="28" y="8" width="5" height="16" rx="2.5" fill="#f8fafc" stroke="#cbd5e1"/>
+                <ellipse cx="15" cy="55" rx="4.5" ry="2.5" fill="#1f2937"/><ellipse cx="25" cy="55" rx="4.5" ry="2.5" fill="#1f2937"/>
+            </svg>`;
+        }
+        let walkerSerial = 0;
+        function spawnWalker() {
+            if (!bgPrefs.walkers || document.hidden) return;
+            const max = window.innerWidth < 640 ? 2 : 3;
+            if (walkActive >= max) return;
+            const p = nextWalker();
+            if (!p) return;
+            const i = walkerSerial++;
+            const back = Math.random() < 0.5;
+            const base = (window.innerWidth + 180) / 70;
+            const dur = Math.min(28, Math.max(9, base)) * (0.85 + Math.random() * 0.3);
+            const el = document.createElement('div');
+            el.className = `walker ${back ? 'back' : ''}`;
+            el.style.setProperty('--dur', `${dur.toFixed(1)}s`);
+            el.title = `${p.name} – bấm để xem kỷ niệm`;
+            const color = WALKER_COLORS[i % WALKER_COLORS.length];
+            const head = p.image
+                ? `<img src="${escapeHtml(safeImageSrc(p.image, ''))}" alt="" loading="lazy">`
+                : escapeHtml((shortFriendName(p.name)[0] || '?').toUpperCase());
+            el.innerHTML = `<div class="walker-in" style="animation-delay:-${(Math.random() * 0.5).toFixed(2)}s">
+                    <span class="walker-name">${escapeHtml(shortFriendName(p.name))}</span>
+                    <div class="walker-head" style="background:${color}">${head}</div>
+                    ${walkerSvg(i)}
+                </div>`;
+            el.addEventListener('click', () => openLightbox(p.id));
+            el.addEventListener('animationend', e => {
+                if (e.target !== el) return;
+                el.remove();
+                walkActive = Math.max(0, walkActive - 1);
+            });
+            document.getElementById('walkLayer').appendChild(el);
+            walkActive++;
+        }
+        function startWalkers() {
+            clearInterval(walkTimer);
+            document.getElementById('walkLayer').innerHTML = '';
+            walkActive = 0;
+            if (!bgPrefs.walkers) return;
+            setTimeout(spawnWalker, 1200);
+            walkTimer = setInterval(spawnWalker, 5000);
+        }
+
         /**
          * =====================================================================
          * 🖼️ NỀN TRANG THEO DỊP LỄ / MÙA
@@ -4489,7 +4633,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             return m >= 2 && m <= 4 ? 'xuan' : m >= 5 && m <= 7 ? 'ha' : m >= 8 && m <= 10 ? 'thu' : 'dong';
         }
 
-        let bgPrefs = { mode: 'auto', dim: 45, fall: true, custom: { c1: '#f472b6', c2: '#8b5cf6', c3: '#38bdf8', emoji: '✨💖', image: '' } };
+        let bgPrefs = { mode: 'auto', dim: 45, fall: true, school: true, walkers: true, custom: { c1: '#f472b6', c2: '#8b5cf6', c3: '#38bdf8', emoji: '✨💖', image: '' } };
         try {
             const p = JSON.parse(localStorage.getItem(BG_KEY) || 'null');
             if (p && typeof p === 'object') bgPrefs = { ...bgPrefs, ...p, custom: { ...bgPrefs.custom, ...(p.custom || {}) } };
@@ -4521,6 +4665,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const dim = document.getElementById('pageBgDim');
             const fallBox = document.getElementById('pageBgFall');
             const hasImage = bg.image && /^data:image\//.test(bg.image);
+            document.getElementById('pageBgSchool').innerHTML = bgPrefs.school ? SCHOOL_SVG : '';
             if (!bg.colors && !hasImage) {
                 img.style.background = 'none'; dim.style.background = 'none'; fallBox.innerHTML = ''; return;
             }
@@ -4562,6 +4707,8 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             cb.style.borderColor = bgPrefs.mode === 'custom' ? 'var(--accent-color)' : 'var(--border-color)';
             document.getElementById('bgDim').value = bgPrefs.dim;
             document.getElementById('bgFallToggle').checked = !!bgPrefs.fall;
+            document.getElementById('bgSchoolToggle').checked = !!bgPrefs.school;
+            document.getElementById('bgWalkToggle').checked = !!bgPrefs.walkers;
         }
         function openBgModal() { renderBgModal(); document.getElementById('bgModal').classList.replace('hidden', 'flex'); }
         function closeBgModal() { document.getElementById('bgModal').classList.replace('flex', 'hidden'); }
@@ -4597,7 +4744,10 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             document.getElementById('bgEmoji').addEventListener('change', updateCustomBg);
             document.getElementById('bgDim').addEventListener('input', e => { bgPrefs.dim = +e.target.value; saveBgPrefs(); applyPageBg(); });
             document.getElementById('bgFallToggle').addEventListener('change', e => { bgPrefs.fall = e.target.checked; saveBgPrefs(); applyPageBg(); });
+            document.getElementById('bgSchoolToggle').addEventListener('change', e => { bgPrefs.school = e.target.checked; saveBgPrefs(); applyPageBg(); });
+            document.getElementById('bgWalkToggle').addEventListener('change', e => { bgPrefs.walkers = e.target.checked; saveBgPrefs(); startWalkers(); });
             applyPageBg();
+            startWalkers();
             // Lời chúc mỗi dịp lễ (1 lần / ngày)
             const bg = currentBg();
             const greet = bg.key && BG_PRESETS[bg.key] && BG_PRESETS[bg.key].greet;
