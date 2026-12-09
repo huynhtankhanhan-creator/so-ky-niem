@@ -105,6 +105,28 @@
             transform: translateY(-4px);
         }
 
+        /* Khung "Trơn": không viền, bo nhẹ */
+        .card-plain {
+            padding: 12px;
+            border-radius: 16px;
+            border-width: 0;
+            transition: transform 0.25s ease;
+        }
+        .card-plain:hover { transform: translateY(-4px); }
+
+        /* Thẻ có giao diện riêng: chữ trong thẻ lấy màu riêng của thẻ */
+        .card-custom { color: var(--text-primary); }
+
+        .swatch {
+            width: 34px; height: 34px; border-radius: 999px;
+            border: 2px solid var(--border-color);
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: 700; cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        .swatch:hover { transform: scale(1.08); }
+        .swatch.is-active { outline: 3px solid var(--accent-color); outline-offset: 2px; }
+
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(150, 150, 150, 0.35); border-radius: 99px; }
@@ -191,7 +213,7 @@
                 </button>
 
                 <!-- Nút Thêm Kỷ Niệm Mới (Chỉ hiện khi đã mở khóa) -->
-                <button id="btnAddMemoryNav" onclick="openMemoryModal()" class="edit-only hidden px-3.5 sm:px-4 py-2 rounded-xl bg-theme-accent text-white font-semibold text-xs sm:text-sm shadow-md hover:brightness-110 active:scale-95 transition flex items-center gap-1.5">
+                <button id="btnAddMemoryNav" onclick="openMemoryModal()" class="px-3.5 sm:px-4 py-2 rounded-xl bg-theme-accent text-white font-semibold text-xs sm:text-sm shadow-md hover:brightness-110 active:scale-95 transition flex items-center gap-1.5">
                     <span class="text-base leading-none">+</span>
                     <span>Thêm kỷ niệm</span>
                 </button>
@@ -294,7 +316,7 @@
             <p class="text-theme-secondary text-sm max-w-md mx-auto mb-5">
                 <span id="emptyStateText">Đang mở sổ kỷ niệm…</span>
             </p>
-            <button id="emptyStateBtn" onclick="requestUnlockOrAction(() => openMemoryModal())" class="hidden px-5 py-2.5 rounded-xl bg-theme-accent text-white font-semibold text-sm shadow hover:brightness-110 transition">
+            <button id="emptyStateBtn" onclick="openMemoryModal()" class="hidden px-5 py-2.5 rounded-xl bg-theme-accent text-white font-semibold text-sm shadow hover:brightness-110 transition">
                 + Tạo kỷ niệm ngay
             </button>
         </div>
@@ -379,6 +401,38 @@
                               class="w-full px-4 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2"
                               style="border-color: var(--border-color); --tw-ring-color: var(--accent-color);"></textarea>
                 </div>
+
+                <!-- Giao diện riêng của thẻ này (CHỈ chủ sổ thấy và đổi được) -->
+                <div id="cardThemeSection" class="p-3.5 rounded-2xl border space-y-3" style="border-color: var(--border-color);">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold uppercase tracking-wider text-theme-secondary">🎨 Giao diện thẻ này</label>
+                        <span class="text-[11px] text-theme-secondary">Chỉ đổi thẻ này, không ảnh hưởng thẻ khác</span>
+                    </div>
+                    <div id="cardThemeSwatches" class="flex flex-wrap gap-2"></div>
+                    <div class="grid grid-cols-3 gap-2 text-[11px] text-theme-secondary">
+                        <label class="flex flex-col gap-1">Màu nền
+                            <input type="color" id="cardBgInput" oninput="onCardColorInput()" class="w-full h-9 rounded-lg cursor-pointer border-0 bg-transparent">
+                        </label>
+                        <label class="flex flex-col gap-1">Màu chữ
+                            <input type="color" id="cardTextInput" oninput="onCardColorInput()" class="w-full h-9 rounded-lg cursor-pointer border-0 bg-transparent">
+                        </label>
+                        <label class="flex flex-col gap-1">Điểm nhấn
+                            <input type="color" id="cardAccentInput" oninput="onCardColorInput()" class="w-full h-9 rounded-lg cursor-pointer border-0 bg-transparent">
+                        </label>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-theme-secondary mb-1">Kiểu khung</div>
+                        <div id="cardFrameButtons" class="grid grid-cols-5 gap-1.5 text-[11px] font-semibold"></div>
+                    </div>
+                    <!-- Xem trước -->
+                    <div id="cardThemePreview" class="border p-3 rounded-xl text-sm">
+                        <div class="text-xs text-theme-secondary">📅 Xem trước</div>
+                        <div class="heading-font font-bold text-base text-theme-accent">Tiêu đề kỷ niệm</div>
+                        <div class="story-font text-theme-secondary text-xs">Lời nhắn sẽ hiện như thế này…</div>
+                    </div>
+                </div>
+
+                <p id="visitorEditNote" class="hidden text-[11px] text-theme-secondary">✍️ Ai mở sổ cũng thêm và sửa được thông tin thẻ. Màu sắc, khung thẻ và giao diện trang do chủ sổ chọn; chỉ chủ sổ mới xóa được thẻ.</p>
 
                 <div class="flex items-center justify-end gap-2.5 pt-3 border-t" style="border-color: var(--border-color);">
                     <button type="button" onclick="closeMemoryModal()" class="px-4 py-2.5 rounded-xl border text-sm font-medium hover:bg-black/5 transition" style="border-color: var(--border-color);">
@@ -576,12 +630,12 @@
                     </p>
                 </div>
 
-                <!-- Nút Sửa / Xóa ngay trong Lightbox (Chỉ hiện khi đã mở khóa) -->
-                <div id="lightboxActionsBox" class="edit-only hidden flex items-center justify-end gap-2 pt-6 mt-4 border-t" style="border-color: var(--border-color);">
+                <!-- Nút Sửa (ai cũng dùng được) / Xóa (chỉ chủ sổ) ngay trong Lightbox -->
+                <div id="lightboxActionsBox" class="flex items-center justify-end gap-2 pt-6 mt-4 border-t" style="border-color: var(--border-color);">
                     <button id="lightboxEditBtn" class="px-3.5 py-2 rounded-xl border text-xs font-semibold hover:bg-black/5 transition flex items-center gap-1">
                         <span>✏️</span> Sửa
                     </button>
-                    <button id="lightboxDeleteBtn" class="px-3.5 py-2 rounded-xl bg-rose-500/10 text-rose-600 border border-rose-500/20 text-xs font-semibold hover:bg-rose-500 hover:text-white transition flex items-center gap-1">
+                    <button id="lightboxDeleteBtn" class="edit-only hidden px-3.5 py-2 rounded-xl bg-rose-500/10 text-rose-600 border border-rose-500/20 text-xs font-semibold hover:bg-rose-500 hover:text-white transition flex items-center gap-1">
                         <span>🗑️</span> Xóa
                     </button>
                 </div>
@@ -1004,7 +1058,8 @@
                 date,
                 location: str(m.location).trim(),
                 image: str(m.image).trim(),
-                story: str(m.story)
+                story: str(m.story),
+                cardTheme: normalizeCardTheme(m.cardTheme)
             };
         }
 
@@ -1142,11 +1197,19 @@
          * QUẢN LÝ KỶ NIỆM & DANH SÁCH BẠN BÈ
          * =====================================================================
          */
+        // Thêm / sửa thẻ: ai cũng làm được, không cần đăng nhập (xóa thẻ vẫn chỉ chủ sổ)
+        function canEditCards() {
+            return cloudMode !== 'loading';
+        }
+
         function openMemoryModal(memoryId = null, prefillData = null) {
-            if (!isEditUnlocked) {
-                requestUnlockOrAction(() => openMemoryModal(memoryId, prefillData));
+            if (!canEditCards()) {
+                showToast('Đang kết nối máy chủ, thử lại sau giây lát…', '⏳');
                 return;
             }
+            document.getElementById('visitorEditNote').classList.toggle('hidden', isEditUnlocked);
+            // Người khác chỉ sửa thông tin; mục giao diện thẻ chỉ chủ sổ thấy
+            document.getElementById('cardThemeSection').classList.toggle('hidden', !isEditUnlocked);
             updateFriendDatalist();
             const form = document.getElementById('memoryForm');
             form.reset();
@@ -1166,6 +1229,7 @@
                 if (mem.image) {
                     setPreviewImage(mem.image);
                 }
+                setCardThemeEditor(mem.cardTheme);
                 // Gợi ý từ AI (VD: viết lại lời nhắn) sẽ ghi đè lên các ô tương ứng
                 if (prefillData) {
                     if (prefillData.title) document.getElementById('memoryTitleInput').value = prefillData.title;
@@ -1175,6 +1239,7 @@
             } else {
                 document.getElementById('memoryModalTitle').textContent = 'Thêm Kỷ Niệm Mới ✨';
                 document.getElementById('memoryId').value = '';
+                setCardThemeEditor(null);
                 document.getElementById('memoryDateInput').value = (prefillData && /^\d{4}-\d{2}-\d{2}$/.test(prefillData.date || '') && prefillData.date) || getTodayLocal();
 
                 if (prefillData) {
@@ -1267,7 +1332,9 @@
                 if (index !== -1) {
                     appData.memories[index] = {
                         ...appData.memories[index],
-                        friendName, title, date, location, story, image: finalImage
+                        friendName, title, date, location, story, image: finalImage,
+                        // Chỉ chủ sổ đổi giao diện thẻ; người khác sửa thì giữ nguyên giao diện cũ
+                        cardTheme: isEditUnlocked ? getCardThemeFromEditor() : (appData.memories[index].cardTheme || null)
                     };
                     persistMemory(appData.memories[index]);
                     showToast('Đã cập nhật kỷ niệm!', '✅');
@@ -1280,7 +1347,8 @@
                     date,
                     location,
                     image: finalImage,
-                    story
+                    story,
+                    cardTheme: isEditUnlocked ? getCardThemeFromEditor() : null
                 };
                 appData.memories.unshift(newMemory);
                 persistMemory(newMemory);
@@ -1414,9 +1482,11 @@
 
             grid.innerHTML = filtered.map((mem, idx) => {
                 const formattedDate = formatDateVN(mem.date);
+                const frameClass = (mem.cardTheme && mem.cardTheme.frame) || cardStyleClass;
+                const customStyle = cardThemeStyle(mem.cardTheme);
                 return `
-                    <article data-id="${escapeHtml(mem.id)}" onclick="openLightbox(this.dataset.id)" style="animation-delay: ${idx * 40}ms"
-                             class="bg-theme-card border ${cardStyleClass} flex flex-col justify-between cursor-pointer group animate-fade-up">
+                    <article data-id="${escapeHtml(mem.id)}" onclick="openLightbox(this.dataset.id)" style="animation-delay: ${idx * 40}ms;${customStyle}"
+                             class="bg-theme-card border ${frameClass} ${customStyle ? 'card-custom' : ''} flex flex-col justify-between cursor-pointer group animate-fade-up">
                         <div>
                             <div class="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 mb-3.5">
                                 <img src="${escapeHtml(safeImageSrc(mem.image, 'placeholder.svg'))}" loading="lazy"
@@ -1428,21 +1498,22 @@
                                     👤 ${escapeHtml(mem.friendName)}
                                 </span>
 
-                                ${isEditUnlocked ? `
+                                ${canEditCards() ? `
                                 <div class="absolute top-3 right-3 flex gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                    <button onclick="event.stopPropagation(); openMemoryModal(this.closest('article').dataset.id)" title="Sửa kỷ niệm"
+                                    <button onclick="event.stopPropagation(); openMemoryModal(this.closest('article').dataset.id)" title="${isEditUnlocked ? 'Sửa thẻ / đổi giao diện thẻ' : 'Sửa thông tin thẻ'}"
                                             class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 shadow flex items-center justify-center text-xs transition">
                                         ✏️
                                     </button>
+                                    ${isEditUnlocked ? `
                                     <button onclick="askDeleteMemory(this.closest('article').dataset.id, event)" title="Xóa kỷ niệm"
                                             class="w-8 h-8 rounded-full bg-white/90 hover:bg-rose-600 hover:text-white text-rose-600 shadow flex items-center justify-center text-xs transition">
                                         🗑️
-                                    </button>
+                                    </button>` : ''}
                                 </div>
                                 ` : ''}
                             </div>
 
-                            <div class="${cardStyleClass === 'card-modern' ? 'px-5 pb-5' : 'px-1'}">
+                            <div class="${frameClass === 'card-modern' ? 'px-5 pb-5' : 'px-1'}">
                                 <div class="flex items-center gap-2 text-xs text-theme-secondary mb-1.5">
                                     ${formattedDate ? `<span>📅 ${formattedDate}</span>` : ''}
                                     ${mem.location ? `<span>• 📍 ${escapeHtml(mem.location)}</span>` : ''}
@@ -2661,7 +2732,7 @@ ${buildDataContextForAI()}`;
 
         function describeCloudError(err) {
             const code = err && err.code;
-            if (code === 'permission-denied') return 'Máy chủ từ chối: bạn chưa đăng nhập đúng tài khoản chủ sổ.';
+            if (code === 'permission-denied') return 'Máy chủ từ chối lưu (chữ quá dài, ảnh quá nặng, hoặc việc này chỉ chủ sổ làm được).';
             if (code === 'resource-exhausted') return 'Đã hết hạn mức miễn phí hôm nay, thử lại vào ngày mai.';
             if (code === 'invalid-argument') return 'Dữ liệu quá lớn (ảnh quá nặng?).';
             if (code === 'unavailable') return 'Đang mất mạng, thay đổi sẽ tự gửi khi có mạng lại.';
@@ -2682,8 +2753,14 @@ ${buildDataContextForAI()}`;
         }
 
         async function persistMemory(mem) {
-            if (cloudMode !== 'cloud' || !isEditUnlocked) return cloudMode === 'local';
-            const { id, ...body } = mem;
+            if (cloudMode !== 'cloud') return cloudMode === 'local';
+            const { id, ...rest } = mem;
+            // Chỉ gửi đúng các ô mà Rules của Firestore cho phép
+            const body = {
+                friendName: rest.friendName, title: rest.title, date: rest.date || '',
+                location: rest.location || '', image: rest.image || '', story: rest.story || ''
+            };
+            if (rest.cardTheme) body.cardTheme = rest.cardTheme;
             if (JSON.stringify(body).length > MAX_DOC_CHARS) {
                 showToast(`Ảnh của "${mem.title}" quá nặng nên chưa lưu được.`, '⚠️');
                 return false;
@@ -2755,8 +2832,8 @@ ${buildDataContextForAI()}`;
                 title.textContent = 'Sổ còn trống';
                 text.textContent = isEditUnlocked
                     ? 'Bấm "Thêm kỷ niệm", hoặc vào 💾 Sao lưu → nhập file .json cũ.'
-                    : 'Chủ sổ chưa thêm kỷ niệm nào. Quay lại sau nhé!';
-                if (isEditUnlocked) btn.classList.remove('hidden');
+                    : 'Chưa có kỷ niệm nào. Bấm "Thêm kỷ niệm" để viết thẻ đầu tiên nhé!';
+                btn.classList.remove('hidden');
             } else {
                 title.textContent = 'Không tìm thấy kỷ niệm nào';
                 text.textContent = 'Thử từ khóa khác hoặc chọn "Tất cả".';
@@ -3039,6 +3116,115 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             return parseNameList(part).filter(n => n.split(' ').length <= 5 && !hasAny(normalizeVN(n), ['ky niem', 'giup toi', 'hom nay', 'loi nhan']));
         }
 
+
+        /**
+         * =====================================================================
+         * GIAO DIỆN RIÊNG CỦA TỪNG THẺ (màu nền, màu chữ, điểm nhấn, kiểu khung)
+         * Lưu trong kỷ niệm: cardTheme = { bg, text, accent, frame }
+         * Để trống (null) = thẻ theo giao diện chung của sổ.
+         * =====================================================================
+         */
+        const CARD_FRAMES = [
+            { value: '', label: 'Theo sổ' },
+            { value: 'card-polaroid', label: 'Polaroid' },
+            { value: 'card-modern', label: 'Hiện đại' },
+            { value: 'card-scrapbook', label: 'Sổ dán' },
+            { value: 'card-plain', label: 'Trơn' }
+        ];
+        const CARD_PRESETS = [
+            { name: 'Theo sổ', theme: null, dot: 'linear-gradient(135deg,#fff 50%,#ddd 50%)' },
+            { name: 'Hồng đào', theme: { bg: '#fff0f3', text: '#5c2333', accent: '#e8577e' } },
+            { name: 'Xanh trời', theme: { bg: '#eef6ff', text: '#1e3a5f', accent: '#2f80ed' } },
+            { name: 'Bạc hà', theme: { bg: '#ecfbf4', text: '#1d4d3a', accent: '#16a37a' } },
+            { name: 'Tím mộng', theme: { bg: '#f5f0ff', text: '#3b2766', accent: '#8b5cf6' } },
+            { name: 'Vàng nắng', theme: { bg: '#fff8e1', text: '#5a4210', accent: '#f59e0b' } },
+            { name: 'Đêm', theme: { bg: '#1e2235', text: '#eef0ff', accent: '#ffb86b' } },
+            { name: 'Đen trắng', theme: { bg: '#ffffff', text: '#111111', accent: '#111111' } }
+        ];
+        let editingCardTheme = null; // giao diện đang chọn trong form
+
+        const isHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+
+        function normalizeCardTheme(t) {
+            if (!t || typeof t !== 'object') return null;
+            const frame = CARD_FRAMES.some(f => f.value === t.frame) ? t.frame : '';
+            const hasColors = isHex(t.bg) && isHex(t.text) && isHex(t.accent);
+            if (!hasColors && !frame) return null;
+            const out = { frame };
+            if (hasColors) { out.bg = t.bg.toLowerCase(); out.text = t.text.toLowerCase(); out.accent = t.accent.toLowerCase(); }
+            return out;
+        }
+
+        // Biến CSS riêng cho thẻ: các class bg-theme-card, text-theme-secondary... bên trong thẻ tự dùng màu mới
+        function cardThemeStyle(t) {
+            if (!t || !isHex(t.bg)) return '';
+            return `--card-color:${t.bg};--text-primary:${t.text};--text-secondary:${t.text}b3;`
+                + `--accent-color:${t.accent};--accent-soft:${t.accent}26;--border-color:${t.accent}40;`;
+        }
+
+        function setCardThemeEditor(theme) {
+            editingCardTheme = normalizeCardTheme(theme);
+            const base = editingCardTheme && editingCardTheme.bg ? editingCardTheme : null;
+            const rootStyle = getComputedStyle(document.documentElement);
+            const fallback = (name, def) => {
+                const v = (rootStyle.getPropertyValue(name) || '').trim();
+                return isHex(v) ? v : def;
+            };
+            document.getElementById('cardBgInput').value = base ? base.bg : fallback('--card-color', '#ffffff');
+            document.getElementById('cardTextInput').value = base ? base.text : fallback('--text-primary', '#2d2420');
+            document.getElementById('cardAccentInput').value = base ? base.accent : fallback('--accent-color', '#d97706');
+            renderCardThemeEditor();
+        }
+
+        function getCardThemeFromEditor() {
+            return normalizeCardTheme(editingCardTheme);
+        }
+
+        function pickCardPreset(index) {
+            const preset = CARD_PRESETS[index];
+            const frame = editingCardTheme ? editingCardTheme.frame : '';
+            editingCardTheme = preset.theme ? { ...preset.theme, frame } : (frame ? { frame } : null);
+            if (preset.theme) {
+                document.getElementById('cardBgInput').value = preset.theme.bg;
+                document.getElementById('cardTextInput').value = preset.theme.text;
+                document.getElementById('cardAccentInput').value = preset.theme.accent;
+            }
+            renderCardThemeEditor();
+        }
+
+        function onCardColorInput() {
+            editingCardTheme = {
+                bg: document.getElementById('cardBgInput').value,
+                text: document.getElementById('cardTextInput').value,
+                accent: document.getElementById('cardAccentInput').value,
+                frame: editingCardTheme ? editingCardTheme.frame : ''
+            };
+            renderCardThemeEditor();
+        }
+
+        function pickCardFrame(value) {
+            editingCardTheme = { ...(editingCardTheme || {}), frame: value };
+            renderCardThemeEditor();
+        }
+
+        function renderCardThemeEditor() {
+            const t = normalizeCardTheme(editingCardTheme);
+            const activePreset = CARD_PRESETS.findIndex(p => p.theme
+                ? (t && t.bg === p.theme.bg && t.text === p.theme.text && t.accent === p.theme.accent)
+                : !(t && t.bg));
+            document.getElementById('cardThemeSwatches').innerHTML = CARD_PRESETS.map((p, i) => `
+                <button type="button" title="${p.name}" onclick="pickCardPreset(${i})"
+                        class="swatch ${i === activePreset ? 'is-active' : ''}"
+                        style="background:${p.theme ? p.theme.bg : p.dot};color:${p.theme ? p.theme.accent : '#666'}">${p.theme ? 'Aa' : '↺'}</button>`).join('');
+            const frame = t ? t.frame : '';
+            document.getElementById('cardFrameButtons').innerHTML = CARD_FRAMES.map(f => `
+                <button type="button" onclick="pickCardFrame('${f.value}')"
+                        class="py-2 rounded-lg border ${f.value === frame ? 'bg-theme-accent text-white' : ''}"
+                        style="border-color: var(--border-color);">${f.label}</button>`).join('');
+            const preview = document.getElementById('cardThemePreview');
+            preview.setAttribute('style', cardThemeStyle(t) + 'background-color: var(--card-color); color: var(--text-primary); border-color: var(--border-color);');
+        }
+
         // Khởi chạy ứng dụng khi tải trang
         window.onload = () => {
             updateLockUI();
@@ -3055,4 +3241,4 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         };
     </script>
 </body>
-    </html>
+</html>
