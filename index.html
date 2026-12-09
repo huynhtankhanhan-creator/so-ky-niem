@@ -166,7 +166,7 @@
         .bg-tile .em { position: absolute; top: 6px; right: 8px; font-size: 18px; text-shadow: none; }
         @media (prefers-reduced-motion: reduce) { #pageBg .bg-fall { display: none; } }
         /* Mái trường + các bạn đi dạo */
-        #pageBgSchool { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(760px, 96vw); }
+        #pageBgSchool { position: absolute; left: 0; right: 0; bottom: 0; }
         #pageBgSchool svg { display: block; width: 100%; height: auto; }
         #walkLayer { position: fixed; left: 0; right: 0; bottom: 0; height: 116px; z-index: 25; pointer-events: none; overflow: hidden; }
         .walker { position: absolute; bottom: 4px; left: 0; width: 44px; pointer-events: auto; cursor: pointer;
@@ -1077,7 +1077,7 @@
                     <input type="checkbox" id="bgFallToggle" class="w-4 h-4"> <span>Hiệu ứng rơi (hoa, lá, tuyết…)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" id="bgSchoolToggle" class="w-4 h-4"> <span>🏫 Mái trường phía dưới</span>
+                    <input type="checkbox" id="bgSchoolToggle" class="w-4 h-4"> <span>🏫 Mái trường & phố xá phía dưới</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" id="bgWalkToggle" class="w-4 h-4"> <span>🚶 Các bạn trong lớp đi dạo (bấm vào bạn nào để mở kỷ niệm)</span>
@@ -4474,8 +4474,8 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
          * Mặt = ảnh kỷ niệm của bạn đó (không có ảnh thì hiện chữ cái đầu).
          * =====================================================================
          */
-        const SCHOOL_SVG = `
-            <svg viewBox="0 0 600 220" aria-hidden="true">
+        // Ngôi trường (vẽ trong khung 600 × 220)
+        const SCHOOL_INNER = `
                 <ellipse cx="70" cy="150" rx="46" ry="52" fill="#16a34a"/><rect x="64" y="170" width="12" height="44" fill="#7c4a1e"/>
                 <ellipse cx="535" cy="150" rx="44" ry="50" fill="#15803d"/><rect x="529" y="168" width="12" height="46" fill="#7c4a1e"/>
                 <rect x="95" y="96" width="410" height="118" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
@@ -4490,9 +4490,105 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 ${[0, 1].map(r => [0, 1, 2, 3].map(c => `<rect x="${112 + c * 34}" y="${118 + r * 44}" width="22" height="26" rx="2" fill="#93c5fd" stroke="#fff" stroke-width="2"/><rect x="${372 + c * 34}" y="${118 + r * 44}" width="22" height="26" rx="2" fill="#93c5fd" stroke="#fff" stroke-width="2"/>`).join('')).join('')}
                 <line x1="560" y1="40" x2="560" y2="214" stroke="#64748b" stroke-width="3"/>
                 <rect x="561" y="42" width="34" height="22" fill="#da251d"/>
-                <polygon points="578,47 580,52 585,52 581,55 583,60 578,57 573,60 575,55 571,52 576,52" fill="#ffde00"/>
-                <rect x="0" y="212" width="600" height="8" fill="#a3a3a3"/>
+                <polygon points="578,47 580,52 585,52 581,55 583,60 578,57 573,60 575,55 571,52 576,52" fill="#ffde00"/>`;
+
+        /**
+         * Vẽ cả "phố": trường to ở góc trái, bên phải là dãy nhà nối tiếp cho kín chiều ngang.
+         * Dùng số ngẫu nhiên cố định (seeded) nên mỗi lần vẽ lại phố vẫn y như cũ.
+         */
+        function buildTown(W) {
+            W = Math.max(320, Math.round(W));
+            const schoolW = W < 640 ? W * 0.82 : Math.min(720, W * 0.46);
+            const k = schoolW / 600;
+            const S = 220 * k;                       // chiều cao trường
+            const H = Math.round(S * 1.75 + 14);     // chiều cao cả khung (chừa chỗ cho nhà cao tầng phía xa)
+            const B = H - 10;                        // mặt đất
+            const f = v => (+v).toFixed(1);
+            const wallColors = ['#fca5a5', '#fdba74', '#86efac', '#93c5fd', '#c4b5fd', '#f9a8d4', '#fde047', '#5eead4'];
+            const win = (x, y, w, h) => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(w * 0.12)}" fill="#bfdbfe" stroke="#fff" stroke-width="${f(Math.max(1, k * 2))}"/>`;
+            const parts = [];
+            const draw = {
+                tube(x, i) {               // nhà ống có ban công
+                    const w = S * (0.32 + seeded(i + 1) * 0.08), h = S * (0.78 + seeded(i + 2) * 0.25), c = wallColors[i % wallColors.length];
+                    const floors = Math.max(2, Math.round(h / (S * 0.27)));
+                    let out = `<rect x="${f(x)}" y="${f(B - h)}" width="${f(w)}" height="${f(h)}" fill="${c}"/>
+                        <rect x="${f(x - w * 0.04)}" y="${f(B - h - S * 0.04)}" width="${f(w * 1.08)}" height="${f(S * 0.05)}" fill="#475569"/>`;
+                    for (let fl = 1; fl < floors; fl++) {
+                        const y = B - h + (fl - 1) * (h / floors) + h * 0.06;
+                        out += win(x + w * 0.18, y, w * 0.64, h / floors * 0.55)
+                            + `<rect x="${f(x)}" y="${f(y + h / floors * 0.62)}" width="${f(w)}" height="${f(S * 0.025)}" fill="#334155"/>`;
+                    }
+                    out += `<rect x="${f(x + w * 0.3)}" y="${f(B - h / floors * 0.75)}" width="${f(w * 0.4)}" height="${f(h / floors * 0.75)}" fill="#78350f"/>`;
+                    return { w, svg: out };
+                },
+                roof(x, i) {               // nhà mái ngói
+                    const w = S * 0.62, h = S * 0.48, c = wallColors[(i + 3) % wallColors.length];
+                    return { w, svg: `<rect x="${f(x)}" y="${f(B - h)}" width="${f(w)}" height="${f(h)}" fill="${c}"/>
+                        <polygon points="${f(x - w * 0.06)},${f(B - h)} ${f(x + w / 2)},${f(B - h - S * 0.26)} ${f(x + w * 1.06)},${f(B - h)}" fill="#b45309"/>
+                        ${win(x + w * 0.1, B - h * 0.75, w * 0.24, h * 0.32)}${win(x + w * 0.66, B - h * 0.75, w * 0.24, h * 0.32)}
+                        <rect x="${f(x + w * 0.4)}" y="${f(B - h * 0.55)}" width="${f(w * 0.2)}" height="${f(h * 0.55)}" fill="#78350f"/>` };
+                },
+                shop(x, i, label, awning, sign) {   // quán có mái hiên sọc
+                    const w = S * 0.66, h = S * 0.58, c = '#fef3c7';
+                    let stripes = '';
+                    for (let s = 0; s < 6; s++) stripes += `<rect x="${f(x + s * w / 6)}" y="${f(B - h * 0.62)}" width="${f(w / 6)}" height="${f(S * 0.09)}" fill="${s % 2 ? '#fff' : awning}"/>`;
+                    return { w, svg: `<rect x="${f(x)}" y="${f(B - h)}" width="${f(w)}" height="${f(h)}" fill="${c}"/>
+                        <rect x="${f(x + w * 0.08)}" y="${f(B - h + S * 0.04)}" width="${f(w * 0.84)}" height="${f(S * 0.12)}" rx="${f(S * 0.02)}" fill="${sign}"/>
+                        <text x="${f(x + w / 2)}" y="${f(B - h + S * 0.13)}" text-anchor="middle" font-size="${f(S * 0.075)}" font-weight="800" fill="#fff" font-family="sans-serif">${label}</text>
+                        ${stripes}
+                        ${win(x + w * 0.08, B - h * 0.45, w * 0.5, h * 0.4)}
+                        <rect x="${f(x + w * 0.66)}" y="${f(B - h * 0.45)}" width="${f(w * 0.24)}" height="${f(h * 0.45)}" fill="#78350f"/>` };
+                },
+                apt(x, i) {                // chung cư
+                    const w = S * 0.72, h = S * 1.18;
+                    let out = `<rect x="${f(x)}" y="${f(B - h)}" width="${f(w)}" height="${f(h)}" fill="#cbd5e1"/>`;
+                    const rows = 7, cols = 3;
+                    for (let r = 0; r < rows; r++) for (let c2 = 0; c2 < cols; c2++)
+                        out += win(x + w * 0.1 + c2 * w * 0.29, B - h + h * 0.05 + r * h * 0.13, w * 0.2, h * 0.08);
+                    return { w, svg: out };
+                },
+                tree(x, i) {
+                    const w = S * 0.3, h = S * (0.5 + seeded(i + 5) * 0.2);
+                    return { w, svg: `<rect x="${f(x + w * 0.42)}" y="${f(B - h * 0.45)}" width="${f(w * 0.16)}" height="${f(h * 0.45)}" fill="#7c4a1e"/>
+                        <circle cx="${f(x + w / 2)}" cy="${f(B - h * 0.62)}" r="${f(w * 0.48)}" fill="#22c55e"/>
+                        <circle cx="${f(x + w * 0.3)}" cy="${f(B - h * 0.5)}" r="${f(w * 0.3)}" fill="#16a34a"/>
+                        <circle cx="${f(x + w * 0.72)}" cy="${f(B - h * 0.52)}" r="${f(w * 0.3)}" fill="#15803d"/>` };
+                },
+                lamp(x) {
+                    const w = S * 0.14, h = S * 0.62;
+                    return { w, svg: `<rect x="${f(x + w * 0.45)}" y="${f(B - h)}" width="${f(Math.max(2, S * 0.018))}" height="${f(h)}" fill="#475569"/>
+                        <circle cx="${f(x + w * 0.5)}" cy="${f(B - h)}" r="${f(S * 0.04)}" fill="#fde047"/>` };
+                }
+            };
+            const pattern = ['tree', 'tube', 'tea', 'tube', 'lamp', 'roof', 'apt', 'tree', 'books', 'tube', 'lamp', 'roof', 'tube', 'apt'];
+            let x = schoolW + S * 0.04, i = 0;
+            while (x < W) {
+                const t = pattern[i % pattern.length];
+                const r = t === 'tea' ? draw.shop(x, i, 'TRÀ SỮA', '#ec4899', '#db2777')
+                    : t === 'books' ? draw.shop(x, i, 'NHÀ SÁCH', '#3b82f6', '#1d4ed8')
+                    : draw[t](x, i);
+                parts.push(r.svg);
+                x += r.w + S * 0.05;
+                i++;
+            }
+            // Dãy nhà cao tầng mờ phía xa cho phố đỡ trống
+            let far = '', fx2 = 0, fi = 0;
+            while (fx2 < W) {
+                const bw = S * (0.35 + seeded(fi + 201) * 0.35), bh = S * (0.7 + seeded(fi + 203) * 0.9);
+                far += `<rect x="${f(fx2)}" y="${f(B - bh)}" width="${f(bw)}" height="${f(bh)}" fill="#e2e8f0"/>`;
+                for (let r = 0; r < Math.floor(bh / (S * 0.16)); r++)
+                    far += `<rect x="${f(fx2 + bw * 0.2)}" y="${f(B - bh + S * 0.06 + r * S * 0.16)}" width="${f(bw * 0.6)}" height="${f(S * 0.05)}" fill="#cbd5e1"/>`;
+                fx2 += bw + S * 0.03; fi++;
+            }
+            const road = `<rect x="0" y="${f(B)}" width="${W}" height="${f(H - B)}" fill="#9ca3af"/>
+                <line x1="0" y1="${f(B + (H - B) / 2)}" x2="${W}" y2="${f(B + (H - B) / 2)}" stroke="#f8fafc" stroke-width="1.5" stroke-dasharray="10 8"/>`;
+            return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+                <g opacity="0.55">${far}</g>
+                ${parts.join('')}
+                <g transform="translate(0 ${f(B - 214 * k)}) scale(${k.toFixed(4)})">${SCHOOL_INNER}</g>
+                ${road}
             </svg>`;
+        }
 
         const WALKER_COLORS = ['#f472b6', '#60a5fa', '#34d399', '#f59e0b', '#a78bfa', '#fb7185', '#22d3ee', '#facc15'];
         let walkQueue = [];
@@ -4665,7 +4761,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const dim = document.getElementById('pageBgDim');
             const fallBox = document.getElementById('pageBgFall');
             const hasImage = bg.image && /^data:image\//.test(bg.image);
-            document.getElementById('pageBgSchool').innerHTML = bgPrefs.school ? SCHOOL_SVG : '';
+            document.getElementById('pageBgSchool').innerHTML = bgPrefs.school ? buildTown(window.innerWidth) : '';
             if (!bg.colors && !hasImage) {
                 img.style.background = 'none'; dim.style.background = 'none'; fallBox.innerHTML = ''; return;
             }
