@@ -127,6 +127,13 @@
         .swatch:hover { transform: scale(1.08); }
         .swatch.is-active { outline: 3px solid var(--accent-color); outline-offset: 2px; }
 
+        /* Trình chiếu: hiệu ứng hiện thẻ */
+        .slide-in { animation: slideIn 0.7s ease both; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(16px) scale(0.98); }
+            to { opacity: 1; transform: none; }
+        }
+
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(150, 150, 150, 0.35); border-radius: 99px; }
@@ -188,6 +195,12 @@
             </div>
 
             <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Nút Trình chiếu (ai cũng dùng được) -->
+                <button onclick="openSlideshow()" class="px-3 py-2 rounded-xl bg-theme-card border hover:opacity-90 transition flex items-center gap-1.5 text-xs sm:text-sm font-medium shadow-sm" title="Trình chiếu kỷ niệm toàn màn hình">
+                    <span>🎬</span>
+                    <span class="hidden md:inline">Trình chiếu</span>
+                </button>
+
                 <!-- Nút Trạng Thái Khóa / Mở Khóa Quyền Chỉnh Sửa -->
                 <button id="lockStatusBtn" onclick="handleLockButtonClick()" class="px-3 py-2 rounded-xl border transition flex items-center gap-1.5 text-xs sm:text-sm font-semibold shadow-sm" title="Đăng nhập / đăng xuất tài khoản chủ sổ">
                     <span id="lockStatusIcon">🔒</span>
@@ -298,6 +311,7 @@
                     <option value="newest">Mới nhất trước</option>
                     <option value="oldest">Cũ nhất trước</option>
                     <option value="name">Tên bạn bè (A-Z)</option>
+                    <option value="likes">Nhiều tim nhất ❤️</option>
                 </select>
             </div>
         </div>
@@ -628,10 +642,31 @@
                     <p id="lightboxStory" class="story-font text-sm sm:text-base leading-relaxed whitespace-pre-line pt-2 border-t" style="border-color: var(--border-color);">
                         Nội dung câu chuyện...
                     </p>
+
+                    <!-- Thả tim & bình luận -->
+                    <div id="lightboxSocial" class="hidden space-y-3 pt-3 border-t" style="border-color: var(--border-color);">
+                        <div class="flex items-center justify-between gap-2">
+                            <button id="lightboxLikeBtn" type="button" onclick="toggleLike(lightboxMemoryId, event)" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5">🤍 Thả tim</button>
+                            <span id="lightboxCommentCount" class="text-xs text-theme-secondary">💬 0 bình luận</span>
+                        </div>
+                        <div id="lightboxComments" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                        <form onsubmit="submitComment(event)" class="space-y-2">
+                            <input id="commentNameInput" type="text" maxlength="40" placeholder="Tên của bạn"
+                                   class="w-full px-3 py-2 rounded-xl border bg-transparent text-xs focus:outline-none" style="border-color: var(--border-color);">
+                            <div class="flex gap-2">
+                                <input id="commentTextInput" type="text" maxlength="500" placeholder="Viết bình luận…"
+                                       class="flex-1 min-w-0 px-3 py-2 rounded-xl border bg-transparent text-xs focus:outline-none" style="border-color: var(--border-color);">
+                                <button type="submit" class="px-3.5 py-2 rounded-xl bg-theme-accent text-white text-xs font-semibold disabled:opacity-50">Gửi</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
 
                 <!-- Nút Sửa (ai cũng dùng được) / Xóa (chỉ chủ sổ) ngay trong Lightbox -->
                 <div id="lightboxActionsBox" class="flex items-center justify-end gap-2 pt-6 mt-4 border-t" style="border-color: var(--border-color);">
+                    <button id="lightboxHistoryBtn" class="edit-only hidden px-3.5 py-2 rounded-xl border text-xs font-semibold hover:bg-black/5 transition flex items-center gap-1" title="Xem các bản cũ và khôi phục">
+                        <span>🕘</span> Lịch sử
+                    </button>
                     <button id="lightboxEditBtn" class="px-3.5 py-2 rounded-xl border text-xs font-semibold hover:bg-black/5 transition flex items-center gap-1">
                         <span>✏️</span> Sửa
                     </button>
@@ -842,6 +877,50 @@
                     <button type="button" id="bulkSaveBtn" onclick="saveBulkDrafts()" class="px-5 py-2.5 rounded-xl bg-theme-accent text-white text-sm font-semibold shadow-md hover:brightness-110 disabled:opacity-50">Lưu tất cả</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- LỊCH SỬ SỬA THẺ (chỉ chủ sổ)                                           -->
+    <!-- ===================================================================== -->
+    <div id="historyModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onclick="if(event.target===this) closeHistoryModal()">
+        <div class="bg-theme-card border rounded-3xl w-full max-w-lg p-6 shadow-2xl animate-fade-up max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-color);">
+                <h2 class="heading-font text-xl font-bold">🕘 Lịch Sử Sửa Thẻ</h2>
+                <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10">✕</button>
+            </div>
+            <p class="text-xs text-theme-secondary mt-3">Mỗi lần có người sửa, bản cũ được lưu ở đây. Bấm "Khôi phục" để đưa thẻ về bản đó (bản hiện tại cũng được lưu lại).</p>
+            <div id="historyList" class="mt-3 space-y-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TRÌNH CHIẾU KỶ NIỆM                                                     -->
+    <!-- ===================================================================== -->
+    <div id="slideshowModal" class="fixed inset-0 z-[70] hidden flex-col bg-black text-white">
+        <div class="absolute top-0 left-0 right-0 h-1 bg-white/15"><div id="slideProgress" class="h-full bg-white/80" style="width:0%"></div></div>
+        <div class="flex-1 flex items-center justify-center p-4 sm:p-10 overflow-hidden">
+            <div id="slideCard" class="w-full max-w-5xl grid md:grid-cols-5 gap-6 items-center">
+                <div class="md:col-span-3 flex items-center justify-center">
+                    <img id="slideImg" src="" alt="" class="max-h-[62vh] w-auto max-w-full rounded-2xl shadow-2xl object-contain">
+                </div>
+                <div class="md:col-span-2 space-y-3 text-center md:text-left">
+                    <span id="slideFriend" class="inline-block px-3 py-1 rounded-full bg-white/15 text-sm font-semibold"></span>
+                    <h2 id="slideTitle" class="heading-font text-3xl sm:text-4xl font-bold leading-tight"></h2>
+                    <p id="slideMeta" class="text-sm text-white/70"></p>
+                    <p id="slideStory" class="story-font text-base sm:text-lg leading-relaxed text-white/90 whitespace-pre-line max-h-[30vh] overflow-y-auto"></p>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center justify-center gap-2 sm:gap-3 pb-6 text-lg">
+            <button onclick="changeSlide(-1)" title="Thẻ trước (←)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">◀</button>
+            <button id="slidePlayBtn" onclick="toggleSlidePlay()" title="Dừng / chạy (Space)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">⏸</button>
+            <button onclick="changeSlide(1)" title="Thẻ sau (→)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">▶</button>
+            <label title="Chọn nhạc nền từ máy" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer">🎵
+                <input type="file" accept="audio/*" class="hidden" onchange="pickSlideMusic(event)">
+            </label>
+            <span id="slideCounter" class="text-sm text-white/70 w-16 text-center"></span>
+            <button onclick="closeSlideshow()" title="Thoát (Esc)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-rose-500">✕</button>
         </div>
     </div>
 
@@ -1059,7 +1138,8 @@
                 location: str(m.location).trim(),
                 image: str(m.image).trim(),
                 story: str(m.story),
-                cardTheme: normalizeCardTheme(m.cardTheme)
+                cardTheme: normalizeCardTheme(m.cardTheme),
+                rev: Number.isInteger(m.rev) && m.rev >= 0 ? m.rev : 0
             };
         }
 
@@ -1330,13 +1410,14 @@
             if (id) {
                 const index = appData.memories.findIndex(m => m.id === id);
                 if (index !== -1) {
+                    const previous = { ...appData.memories[index] }; // bản cũ → lưu vào lịch sử
                     appData.memories[index] = {
                         ...appData.memories[index],
                         friendName, title, date, location, story, image: finalImage,
                         // Chỉ chủ sổ đổi giao diện thẻ; người khác sửa thì giữ nguyên giao diện cũ
                         cardTheme: isEditUnlocked ? getCardThemeFromEditor() : (appData.memories[index].cardTheme || null)
                     };
-                    persistMemory(appData.memories[index]);
+                    persistMemory(appData.memories[index], previous);
                     showToast('Đã cập nhật kỷ niệm!', '✅');
                 }
             } else {
@@ -1450,25 +1531,7 @@
         function renderMemories() {
             const grid = document.getElementById('memoriesGrid');
             const emptyState = document.getElementById('emptyState');
-            const query = document.getElementById('searchInput').value.toLowerCase().trim();
-            const sortBy = document.getElementById('sortSelect').value;
-
-            let filtered = appData.memories.filter(mem => {
-                const matchFriend = activeFriendFilter === 'ALL' || mem.friendName.trim() === activeFriendFilter;
-                const matchQuery = !query ||
-                    mem.friendName.toLowerCase().includes(query) ||
-                    mem.title.toLowerCase().includes(query) ||
-                    (mem.location && mem.location.toLowerCase().includes(query)) ||
-                    mem.story.toLowerCase().includes(query);
-                return matchFriend && matchQuery;
-            });
-
-            filtered.sort((a, b) => {
-                if (sortBy === 'newest') return (b.date || '').localeCompare(a.date || '');
-                if (sortBy === 'oldest') return (a.date || '').localeCompare(b.date || '');
-                if (sortBy === 'name') return a.friendName.localeCompare(b.friendName, 'vi');
-                return 0;
-            });
+            const filtered = getVisibleMemories();
 
             if (filtered.length === 0) {
                 grid.innerHTML = '';
@@ -1526,6 +1589,7 @@
                                 <p class="story-font text-theme-secondary text-sm line-clamp-3 leading-relaxed">
                                     ${escapeHtml(mem.story)}
                                 </p>
+                                ${socialBarHtml(mem.id)}
                             </div>
                         </div>
                     </article>
@@ -1556,11 +1620,16 @@
             document.getElementById('lightboxDeleteBtn').onclick = (e) => {
                 askDeleteMemory(mem.id, e);
             };
+            document.getElementById('lightboxHistoryBtn').onclick = () => openHistoryModal(mem.id);
+            lightboxMemoryId = mem.id;
+            try { document.getElementById('commentNameInput').value = localStorage.getItem(COMMENT_NAME_KEY) || ''; } catch (e) { /* bỏ qua */ }
+            renderLightboxSocial();
 
             document.getElementById('lightboxModal').classList.replace('hidden', 'flex');
         }
 
         function closeLightbox() {
+            lightboxMemoryId = null;
             document.getElementById('lightboxModal').classList.replace('flex', 'hidden');
         }
 
@@ -1872,7 +1941,15 @@
         }
 
         window.addEventListener('keydown', (e) => {
+            const slideOpen = !document.getElementById('slideshowModal').classList.contains('hidden');
+            if (slideOpen) {
+                if (e.key === 'ArrowRight') { changeSlide(1); return; }
+                if (e.key === 'ArrowLeft') { changeSlide(-1); return; }
+                if (e.key === ' ') { e.preventDefault(); toggleSlidePlay(); return; }
+            }
             if (e.key === 'Escape') {
+                closeSlideshow();
+                closeHistoryModal();
                 closeMemoryModal();
                 closeHeaderEditModal();
                 closeThemeDrawer();
@@ -2710,6 +2787,8 @@ ${buildDataContextForAI()}`;
                 renderMemories();
             }, err => console.warn('Lỗi đọc cài đặt:', err));
 
+            startSocialListeners();
+
             fb.onSnapshot(fb.collection(fb.db, 'memories'), snap => {
                 appData.memories = snap.docs
                     .map((d, i) => normalizeMemory({ ...d.data(), id: d.id }, i))
@@ -2752,28 +2831,6 @@ ${buildDataContextForAI()}`;
             return settingsWriteChain;
         }
 
-        async function persistMemory(mem) {
-            if (cloudMode !== 'cloud') return cloudMode === 'local';
-            const { id, ...rest } = mem;
-            // Chỉ gửi đúng các ô mà Rules của Firestore cho phép
-            const body = {
-                friendName: rest.friendName, title: rest.title, date: rest.date || '',
-                location: rest.location || '', image: rest.image || '', story: rest.story || ''
-            };
-            if (rest.cardTheme) body.cardTheme = rest.cardTheme;
-            if (JSON.stringify(body).length > MAX_DOC_CHARS) {
-                showToast(`Ảnh của "${mem.title}" quá nặng nên chưa lưu được.`, '⚠️');
-                return false;
-            }
-            try {
-                await fb.setDoc(fb.doc(fb.db, 'memories', id), body);
-                return true;
-            } catch (err) {
-                showToast(describeCloudError(err), '⚠️');
-                return false;
-            }
-        }
-
         async function removeMemoryFromCloud(id) {
             if (cloudMode !== 'cloud' || !isEditUnlocked) return;
             try {
@@ -2809,7 +2866,8 @@ ${buildDataContextForAI()}`;
             renderHeader();
             await persistSettings();
             for (const mem of imported.memories) {
-                (await persistMemory(mem)) ? done++ : failed++;
+                const existing = appData.memories.find(m => m.id === mem.id) || null;
+                (await persistMemory(mem, existing)) ? done++ : failed++;
                 if ((done + failed) % 3 === 0) showToast(`Đang đưa lên ${done + failed}/${total}…`, '⏳');
             }
             activeFriendFilter = 'ALL';
@@ -3223,6 +3281,399 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                         style="border-color: var(--border-color);">${f.label}</button>`).join('');
             const preview = document.getElementById('cardThemePreview');
             preview.setAttribute('style', cardThemeStyle(t) + 'background-color: var(--card-color); color: var(--text-primary); border-color: var(--border-color);');
+        }
+
+
+        /**
+         * =====================================================================
+         * 1. LỊCH SỬ SỬA & KHÔI PHỤC
+         * ---------------------------------------------------------------------
+         * Mỗi lần sửa thẻ: bản cũ được lưu vào memories/<id>/history/<rev>
+         * cùng lúc với bản mới (một "batch" — cả hai cùng thành công hoặc cùng thất bại).
+         * Rules của Firestore BẮT BUỘC có bản lịch sử khi khách sửa thẻ.
+         * Chỉ chủ sổ xem lịch sử và bấm khôi phục.
+         * =====================================================================
+         */
+        function memoryBody(m) {
+            const body = {
+                friendName: m.friendName, title: m.title, date: m.date || '',
+                location: m.location || '', image: m.image || '', story: m.story || ''
+            };
+            if (m.cardTheme) body.cardTheme = m.cardTheme;
+            return body;
+        }
+
+        // Lưu một thẻ. previous = bản đang có trên máy chủ (null nếu là thẻ mới)
+        async function persistMemory(mem, previous = null) {
+            if (cloudMode !== 'cloud') return cloudMode === 'local';
+            const body = memoryBody(mem);
+            if (JSON.stringify(body).length > MAX_DOC_CHARS) {
+                showToast(`Ảnh của "${mem.title}" quá nặng nên chưa lưu được.`, '⚠️');
+                return false;
+            }
+            try {
+                const ref = fb.doc(fb.db, 'memories', mem.id);
+                if (!previous) {
+                    await fb.setDoc(ref, { ...body, rev: 0 });
+                    mem.rev = 0;
+                } else {
+                    const oldRev = Number.isInteger(previous.rev) ? previous.rev : 0;
+                    const batch = fb.writeBatch(fb.db);
+                    batch.set(fb.doc(fb.db, 'memories', mem.id, 'history', String(oldRev)), {
+                        ...memoryBody(previous),
+                        rev: oldRev,
+                        savedAt: Date.now(),
+                        by: isEditUnlocked ? 'Chủ sổ' : 'Khách'
+                    });
+                    batch.set(ref, { ...body, rev: oldRev + 1 });
+                    await batch.commit();
+                    mem.rev = oldRev + 1;
+                }
+                return true;
+            } catch (err) {
+                showToast(err && err.code === 'permission-denied' && previous
+                    ? 'Có người vừa sửa thẻ này cùng lúc. Tải lại trang rồi sửa lại nhé.'
+                    : describeCloudError(err), '⚠️');
+                return false;
+            }
+        }
+
+        let historyMemoryId = null;
+        let historyVersions = [];
+        let pendingRestoreId = null;
+
+        async function openHistoryModal(memoryId) {
+            if (!isEditUnlocked) { openUnlockModal(); return; }
+            historyMemoryId = memoryId;
+            pendingRestoreId = null;
+            const list = document.getElementById('historyList');
+            list.innerHTML = '<p class="text-sm text-theme-secondary">Đang tải lịch sử…</p>';
+            document.getElementById('historyModal').classList.replace('hidden', 'flex');
+            try {
+                const q = fb.query(fb.collection(fb.db, 'memories', memoryId, 'history'), fb.orderBy('savedAt', 'desc'), fb.limit(30));
+                const snap = await fb.getDocs(q);
+                historyVersions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderHistoryList();
+            } catch (err) {
+                list.innerHTML = `<p class="text-sm text-rose-500">Không tải được lịch sử (${escapeHtml(describeCloudError(err))})</p>`;
+            }
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('historyModal').classList.replace('flex', 'hidden');
+        }
+
+        function formatDateTime(ms) {
+            const d = new Date(ms);
+            const p = n => String(n).padStart(2, '0');
+            return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById('historyList');
+            if (!historyVersions.length) {
+                list.innerHTML = '<p class="text-sm text-theme-secondary">Thẻ này chưa bị sửa lần nào. 🌱</p>';
+                return;
+            }
+            list.innerHTML = historyVersions.map(v => `
+                <div class="p-3 rounded-2xl border space-y-1.5" style="border-color: var(--border-color);">
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-theme-secondary">
+                        <span>🕘 Bản trước khi sửa lúc ${escapeHtml(formatDateTime(v.savedAt))}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-theme-accent-soft text-theme-accent font-semibold">sửa bởi ${escapeHtml(v.by || '?')}</span>
+                    </div>
+                    <div class="font-semibold text-sm">${escapeHtml(v.title)} <span class="font-normal text-theme-secondary">· 👤 ${escapeHtml(v.friendName)}</span></div>
+                    <div class="text-xs text-theme-secondary line-clamp-3 whitespace-pre-line">${escapeHtml(v.story)}</div>
+                    ${v.image ? `<img src="${escapeHtml(safeImageSrc(v.image, ''))}" class="h-16 rounded-lg object-cover" alt="">` : ''}
+                    <div class="text-right">
+                        <button type="button" onclick="restoreVersion('${escapeHtml(v.id)}')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-semibold ${pendingRestoreId === v.id ? 'bg-rose-500 text-white' : 'bg-theme-accent text-white'}">
+                            ${pendingRestoreId === v.id ? 'Bấm lần nữa để khôi phục' : '↩️ Khôi phục bản này'}
+                        </button>
+                    </div>
+                </div>`).join('');
+        }
+
+        async function restoreVersion(versionId) {
+            if (!isEditUnlocked) return;
+            if (pendingRestoreId !== versionId) {
+                pendingRestoreId = versionId; // bấm 2 lần cho chắc, tránh bấm nhầm
+                renderHistoryList();
+                return;
+            }
+            const v = historyVersions.find(x => x.id === versionId);
+            const index = appData.memories.findIndex(m => m.id === historyMemoryId);
+            if (!v || index === -1) return;
+            const current = { ...appData.memories[index] };
+            const restored = {
+                ...current,
+                friendName: v.friendName, title: v.title, date: v.date || '', location: v.location || '',
+                image: v.image || '', story: v.story || '', cardTheme: v.cardTheme || null
+            };
+            appData.memories[index] = restored;
+            const ok = await persistMemory(restored, current);
+            if (ok) {
+                saveAppData();
+                renderFriendFilters();
+                renderMemories();
+                closeHistoryModal();
+                closeLightbox();
+                showToast('Đã khôi phục thẻ về bản cũ!', '↩️');
+            } else {
+                appData.memories[index] = current;
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 2. THẢ TIM ❤️ & BÌNH LUẬN 💬
+         * ---------------------------------------------------------------------
+         * likes/<memoryId>    = { count }       (mỗi lần chỉ được +1 hoặc -1)
+         * comments/<auto id>  = { memoryId, name, text, at }
+         * Trình duyệt nhớ mình đã thả tim thẻ nào (để bấm lần nữa là bỏ tim).
+         * =====================================================================
+         */
+        const LIKED_KEY = 'a12_liked_cards';
+        const COMMENT_NAME_KEY = 'a12_comment_name';
+        let likeCounts = {};
+        let commentsByMemory = {};
+        let lightboxMemoryId = null;
+
+        function getLikedSet() {
+            try { return new Set(JSON.parse(localStorage.getItem(LIKED_KEY) || '[]')); } catch (e) { return new Set(); }
+        }
+        function saveLikedSet(set) {
+            try { localStorage.setItem(LIKED_KEY, JSON.stringify([...set])); } catch (e) { /* bỏ qua */ }
+        }
+
+        function startSocialListeners() {
+            fb.onSnapshot(fb.collection(fb.db, 'likes'), snap => {
+                likeCounts = {};
+                snap.docs.forEach(d => { likeCounts[d.id] = Math.max(0, (d.data() || {}).count || 0); });
+                renderMemories();
+                renderLightboxSocial();
+            }, err => console.warn('Lỗi đọc lượt tim:', err));
+
+            fb.onSnapshot(fb.collection(fb.db, 'comments'), snap => {
+                commentsByMemory = {};
+                snap.docs.forEach(d => {
+                    const c = { id: d.id, ...d.data() };
+                    if (!c.memoryId) return;
+                    (commentsByMemory[c.memoryId] = commentsByMemory[c.memoryId] || []).push(c);
+                });
+                Object.values(commentsByMemory).forEach(arr => arr.sort((a, b) => (a.at || 0) - (b.at || 0)));
+                renderMemories();
+                renderLightboxSocial();
+            }, err => console.warn('Lỗi đọc bình luận:', err));
+        }
+
+        let likeBusy = false;
+        async function toggleLike(memoryId, event) {
+            if (event) event.stopPropagation();
+            if (cloudMode !== 'cloud') { showToast('Thả tim cần kết nối máy chủ.', 'ℹ️'); return; }
+            if (likeBusy) return;
+            likeBusy = true;
+            const liked = getLikedSet();
+            const unlike = liked.has(memoryId) && (likeCounts[memoryId] || 0) > 0;
+            try {
+                await fb.setDoc(fb.doc(fb.db, 'likes', memoryId), { count: fb.increment(unlike ? -1 : 1) }, { merge: true });
+                if (unlike) liked.delete(memoryId); else liked.add(memoryId);
+                saveLikedSet(liked);
+                renderMemories();
+                renderLightboxSocial();
+                if (!unlike) showToast('Đã thả tim!', '❤️');
+            } catch (err) {
+                showToast('Chưa thả tim được, thử lại sau.', '⚠️');
+            } finally {
+                likeBusy = false;
+            }
+        }
+
+        function socialBarHtml(memId) {
+            if (cloudMode !== 'cloud') return '';
+            const liked = getLikedSet().has(memId);
+            const likes = likeCounts[memId] || 0;
+            const comments = (commentsByMemory[memId] || []).length;
+            return `
+                <div class="flex items-center gap-3 mt-3 pt-2.5 border-t text-xs" style="border-color: var(--border-color);">
+                    <button type="button" data-id="${escapeHtml(memId)}" onclick="toggleLike(this.dataset.id, event)"
+                            class="flex items-center gap-1 px-2.5 py-1 rounded-full border transition hover:scale-105 ${liked ? 'bg-rose-500 text-white border-rose-500' : ''}"
+                            style="${liked ? '' : 'border-color: var(--border-color);'}" title="${liked ? 'Bỏ tim' : 'Thả tim'}">
+                        <span>${liked ? '❤️' : '🤍'}</span><span class="font-semibold">${likes}</span>
+                    </button>
+                    <span class="text-theme-secondary">💬 ${comments} bình luận</span>
+                </div>`;
+        }
+
+        function renderLightboxSocial() {
+            const box = document.getElementById('lightboxSocial');
+            if (!box) return;
+            if (cloudMode !== 'cloud' || !lightboxMemoryId) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+            const id = lightboxMemoryId;
+            const liked = getLikedSet().has(id);
+            const likeBtn = document.getElementById('lightboxLikeBtn');
+            likeBtn.innerHTML = `${liked ? '❤️' : '🤍'} <span class="font-semibold">${likeCounts[id] || 0}</span> ${liked ? 'Đã thả tim' : 'Thả tim'}`;
+            likeBtn.className = `px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 ${liked ? 'bg-rose-500 text-white border-rose-500' : 'hover:bg-black/5'}`;
+            const comments = commentsByMemory[id] || [];
+            document.getElementById('lightboxCommentCount').textContent = `💬 ${comments.length} bình luận`;
+            document.getElementById('lightboxComments').innerHTML = comments.length
+                ? comments.map(c => `
+                    <div class="p-2.5 rounded-xl bg-theme-accent-soft text-xs">
+                        <div class="flex items-center justify-between gap-2 mb-0.5">
+                            <span class="font-bold text-theme-accent">${escapeHtml(c.name)}</span>
+                            <span class="flex items-center gap-2 text-[10px] text-theme-secondary">
+                                ${c.at ? escapeHtml(formatDateTime(c.at)) : ''}
+                                ${isEditUnlocked ? `<button type="button" data-cid="${escapeHtml(c.id)}" onclick="deleteComment(this.dataset.cid)" title="Xóa bình luận" class="text-rose-500 hover:underline">Xóa</button>` : ''}
+                            </span>
+                        </div>
+                        <div class="whitespace-pre-line leading-relaxed">${escapeHtml(c.text)}</div>
+                    </div>`).join('')
+                : '<p class="text-xs text-theme-secondary">Chưa có bình luận. Viết dòng đầu tiên đi! ✍️</p>';
+        }
+
+        async function submitComment(e) {
+            e.preventDefault();
+            if (cloudMode !== 'cloud' || !lightboxMemoryId) return;
+            const nameInput = document.getElementById('commentNameInput');
+            const textInput = document.getElementById('commentTextInput');
+            const name = nameInput.value.trim().slice(0, 40);
+            const text = textInput.value.trim().slice(0, 500);
+            if (!name || !text) { showToast('Nhập tên và lời bình luận nhé.', '✍️'); return; }
+            try { localStorage.setItem(COMMENT_NAME_KEY, name); } catch (err) { /* bỏ qua */ }
+            const btn = e.submitter;
+            if (btn) btn.disabled = true;
+            try {
+                await fb.addDoc(fb.collection(fb.db, 'comments'), { memoryId: lightboxMemoryId, name, text, at: Date.now() });
+                textInput.value = '';
+                showToast('Đã gửi bình luận!', '💬');
+            } catch (err) {
+                showToast('Chưa gửi được bình luận, thử lại sau.', '⚠️');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function deleteComment(commentId) {
+            if (!isEditUnlocked) return;
+            try {
+                await fb.deleteDoc(fb.doc(fb.db, 'comments', commentId));
+                showToast('Đã xóa bình luận.', '🗑️');
+            } catch (err) {
+                showToast(describeCloudError(err), '⚠️');
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 3. TRÌNH CHIẾU 🎬
+         * ---------------------------------------------------------------------
+         * Chạy các thẻ đang hiện (theo bộ lọc + sắp xếp) toàn màn hình, 6 giây/thẻ.
+         * Phím: ← → chuyển thẻ, Space dừng/chạy, Esc thoát. Có thể chọn nhạc từ máy.
+         * =====================================================================
+         */
+        const SLIDE_SECONDS = 6;
+        let slideList = [];
+        let slideIndex = 0;
+        let slideTimer = null;
+        let slidePlaying = true;
+        let slideAudio = null;
+
+        function openSlideshow() {
+            slideList = getVisibleMemories();
+            if (!slideList.length) { showToast('Chưa có kỷ niệm nào để trình chiếu.', '🎬'); return; }
+            slideIndex = 0;
+            slidePlaying = true;
+            const box = document.getElementById('slideshowModal');
+            box.classList.replace('hidden', 'flex');
+            try { if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); } catch (e) { /* không hỗ trợ */ }
+            renderSlide();
+            scheduleNextSlide();
+        }
+
+        function closeSlideshow() {
+            const box = document.getElementById('slideshowModal');
+            if (box.classList.contains('hidden')) return;
+            box.classList.replace('flex', 'hidden');
+            clearTimeout(slideTimer);
+            if (slideAudio) slideAudio.pause();
+            try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* bỏ qua */ }
+        }
+
+        function renderSlide() {
+            const m = slideList[slideIndex];
+            if (!m) return;
+            const card = document.getElementById('slideCard');
+            card.classList.remove('slide-in');
+            void card.offsetWidth; // chạy lại hiệu ứng
+            card.classList.add('slide-in');
+            document.getElementById('slideImg').src = safeImageSrc(m.image, 'placeholder.svg');
+            document.getElementById('slideFriend').textContent = `👤 ${m.friendName}`;
+            document.getElementById('slideTitle').textContent = m.title;
+            document.getElementById('slideMeta').textContent = [m.date ? `📅 ${formatDateVN(m.date)}` : '', m.location ? `📍 ${m.location}` : ''].filter(Boolean).join('  ·  ');
+            document.getElementById('slideStory').textContent = m.story;
+            document.getElementById('slideCounter').textContent = `${slideIndex + 1} / ${slideList.length}`;
+            document.getElementById('slidePlayBtn').textContent = slidePlaying ? '⏸' : '▶️';
+            const bar = document.getElementById('slideProgress');
+            bar.style.transition = 'none';
+            bar.style.width = '0%';
+            if (slidePlaying) {
+                requestAnimationFrame(() => {
+                    bar.style.transition = `width ${SLIDE_SECONDS}s linear`;
+                    bar.style.width = '100%';
+                });
+            }
+        }
+
+        function scheduleNextSlide() {
+            clearTimeout(slideTimer);
+            if (slidePlaying) slideTimer = setTimeout(() => changeSlide(1), SLIDE_SECONDS * 1000);
+        }
+
+        function changeSlide(step) {
+            if (!slideList.length) return;
+            slideIndex = (slideIndex + step + slideList.length) % slideList.length;
+            renderSlide();
+            scheduleNextSlide();
+        }
+
+        function toggleSlidePlay() {
+            slidePlaying = !slidePlaying;
+            renderSlide();
+            scheduleNextSlide();
+        }
+
+        function pickSlideMusic(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (slideAudio) { slideAudio.pause(); URL.revokeObjectURL(slideAudio.src); }
+            slideAudio = new Audio(URL.createObjectURL(file));
+            slideAudio.loop = true;
+            slideAudio.play().catch(() => showToast('Bấm lại 🎵 để phát nhạc.', '🎵'));
+            showToast(`Đang phát: ${file.name}`, '🎵');
+            event.target.value = '';
+        }
+
+        // Thẻ đang hiện trên lưới (theo tìm kiếm, bộ lọc bạn bè và cách sắp xếp)
+        function getVisibleMemories() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const sortBy = document.getElementById('sortSelect').value;
+            const list = appData.memories.filter(mem => {
+                const matchFriend = activeFriendFilter === 'ALL' || mem.friendName.trim() === activeFriendFilter;
+                const matchQuery = !query ||
+                    mem.friendName.toLowerCase().includes(query) ||
+                    mem.title.toLowerCase().includes(query) ||
+                    (mem.location && mem.location.toLowerCase().includes(query)) ||
+                    mem.story.toLowerCase().includes(query);
+                return matchFriend && matchQuery;
+            });
+            list.sort((a, b) => {
+                if (sortBy === 'newest') return (b.date || '').localeCompare(a.date || '');
+                if (sortBy === 'oldest') return (a.date || '').localeCompare(b.date || '');
+                if (sortBy === 'name') return a.friendName.localeCompare(b.friendName, 'vi');
+                if (sortBy === 'likes') return (likeCounts[b.id] || 0) - (likeCounts[a.id] || 0) || (b.date || '').localeCompare(a.date || '');
+                return 0;
+            });
+            return list;
         }
 
         // Khởi chạy ứng dụng khi tải trang
