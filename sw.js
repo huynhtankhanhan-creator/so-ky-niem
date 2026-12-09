@@ -3,7 +3,7 @@
 // Khi sửa code xong và đưa lên lại, tăng số phiên bản CACHE (v1 → v2)
 // để điện thoại tải bản mới.
 // =====================================================================
-const CACHE = 'so-ky-niem-a12-v1';
+const CACHE = 'so-ky-niem-a12-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,6 +36,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
   if (!sameOrigin && !CACHEABLE_HOSTS.includes(url.hostname)) return; // Firebase, Claude… đi thẳng
+  if (/\.(mp3|m4a|ogg|wav)$/i.test(url.pathname)) return; // Nhạc: để trình duyệt tự tải (tua được, không chiếm bộ nhớ)
 
   event.respondWith(
     fetch(req)

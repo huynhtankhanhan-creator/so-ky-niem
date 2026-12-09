@@ -149,6 +149,37 @@
                      padding: 0 5px; border-radius: 9999px; background: #f43f5e; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
         @keyframes leafPop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
         @keyframes leafSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+
+        /* Máy nghe nhạc A12 */
+        .music-fab { position: fixed; left: 20px; bottom: 20px; z-index: 41; width: 52px; height: 52px; border-radius: 9999px;
+                     border: 2px solid rgba(255,255,255,.5); cursor: pointer; display: flex; align-items: center; justify-content: center;
+                     font-size: 22px; color: #fff; background: radial-gradient(circle at 50% 50%, #f472b6 0 18%, #111827 19% 100%);
+                     box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+        .music-fab.playing { animation: vinylSpin 3.5s linear infinite; }
+        .music-fab .note { filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+        @keyframes vinylSpin { to { transform: rotate(360deg); } }
+        .music-panel { position: fixed; left: 16px; bottom: 84px; z-index: 41; width: min(340px, calc(100vw - 32px)); max-height: 76vh;
+                       display: none; flex-direction: column; border-radius: 24px; overflow: hidden;
+                       background: linear-gradient(160deg, #1e1b4b, #831843); color: #fff; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+        .music-panel.open { display: flex; animation: fadeUp .25s ease both; }
+        .music-panel button { background: none; border: 0; color: inherit; cursor: pointer; }
+        .mp-ctrl { width: 40px; height: 40px; border-radius: 9999px; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; transition: background .15s, transform .1s; }
+        .mp-ctrl:hover { background: rgba(255,255,255,.14); }
+        .mp-ctrl:active { transform: scale(.92); }
+        .mp-ctrl.on { color: #f9a8d4; background: rgba(255,255,255,.12); }
+        .mp-play { width: 56px; height: 56px; font-size: 24px; background: #fff !important; color: #831843 !important; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+        .mp-range { -webkit-appearance: none; appearance: none; width: 100%; height: 5px; border-radius: 9999px; background: rgba(255,255,255,.25); outline: none; cursor: pointer; }
+        .mp-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: #fff; }
+        .mp-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 9999px; background: #fff; }
+        .mp-track { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; font-size: 13px; }
+        .mp-track:hover { background: rgba(255,255,255,.1); }
+        .mp-track.current { background: rgba(255,255,255,.18); font-weight: 700; }
+        .mp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; width: 16px; }
+        .mp-eq i { display: block; width: 3px; height: 30%; background: #f9a8d4; border-radius: 2px; }
+        .playing-now .mp-eq i { animation: eq .9s ease-in-out infinite alternate; }
+        .playing-now .mp-eq i:nth-child(2) { animation-delay: -.3s; } .playing-now .mp-eq i:nth-child(3) { animation-delay: -.6s; } .playing-now .mp-eq i:nth-child(4) { animation-delay: -.15s; }
+        @keyframes eq { from { height: 20%; } to { height: 100%; } }
+        @media (prefers-reduced-motion: reduce) { .music-fab.playing, .playing-now .mp-eq i { animation: none; } }
         /* Mùa, lá rơi, chim, động vật, cô giáo */
         .tree-cloud { animation: cloudDrift var(--dur) ease-in-out infinite alternate; }
         @keyframes cloudDrift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
@@ -979,6 +1010,7 @@
             <button onclick="changeSlide(-1)" title="Thẻ trước (←)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">◀</button>
             <button id="slidePlayBtn" onclick="toggleSlidePlay()" title="Dừng / chạy (Space)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">⏸</button>
             <button onclick="changeSlide(1)" title="Thẻ sau (→)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">▶</button>
+            <button id="slideMuteBtn" onclick="toggleSlideMusicMute()" title="Tắt / bật nhạc trình chiếu" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">🔊</button>
             <label title="Chọn nhạc nền từ máy" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer">🎵
                 <input type="file" accept="audio/*" class="hidden" onchange="pickSlideMusic(event)">
             </label>
@@ -999,6 +1031,46 @@
                 <button onclick="closeConfirmDelete()" class="flex-1 py-2.5 rounded-xl border text-sm font-medium hover:bg-black/5" style="border-color: var(--border-color);">Giữ lại</button>
                 <button id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700">Xóa luôn</button>
             </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- MÁY NGHE NHẠC A12                                                       -->
+    <!-- ===================================================================== -->
+    <button type="button" id="musicFab" class="music-fab" onclick="toggleMusicPanel()" title="Mở máy nghe nhạc" aria-label="Mở máy nghe nhạc">
+        <span class="note">🎵</span>
+    </button>
+    <div id="musicPanel" class="music-panel" role="dialog" aria-label="Máy nghe nhạc A12">
+        <div class="flex items-center justify-between px-5 pt-4">
+            <div class="text-xs font-bold tracking-widest uppercase opacity-80">🎧 A12 Radio</div>
+            <button type="button" onclick="toggleMusicPanel(false)" class="mp-ctrl" style="width:32px;height:32px;font-size:14px" title="Thu nhỏ">✕</button>
+        </div>
+        <div class="px-5 pt-2 pb-3" id="mpNowBox">
+            <div class="flex items-center gap-3">
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background:linear-gradient(135deg,#f472b6,#8b5cf6)">💿</div>
+                <div class="min-w-0 flex-1">
+                    <div id="mpTitle" class="text-3xl leading-tight">—</div>
+                    <div class="flex items-center gap-2 text-xs opacity-75 mt-0.5"><span class="mp-eq"><i></i><i></i><i></i><i></i></span><span id="mpSub">A12 Radio</span></div>
+                </div>
+            </div>
+            <input id="mpSeek" type="range" class="mp-range mt-4" min="0" max="1000" value="0" aria-label="Tua bài hát">
+            <div class="flex justify-between text-[11px] opacity-70 mt-1"><span id="mpCur">0:00</span><span id="mpDur">0:00</span></div>
+            <div class="flex items-center justify-between mt-2">
+                <button type="button" id="mpShuffle" class="mp-ctrl" onclick="musicToggleShuffle()" title="Phát ngẫu nhiên">🔀</button>
+                <button type="button" class="mp-ctrl" onclick="musicPrev()" title="Bài trước">⏮</button>
+                <button type="button" id="mpPlay" class="mp-ctrl mp-play" onclick="musicToggle()" title="Phát / tạm dừng">▶</button>
+                <button type="button" class="mp-ctrl" onclick="musicNext()" title="Bài tiếp">⏭</button>
+                <button type="button" id="mpRepeat" class="mp-ctrl" onclick="musicCycleRepeat()" title="Lặp lại">🔁</button>
+            </div>
+            <div class="flex items-center gap-2 mt-2">
+                <button type="button" id="mpMute" class="mp-ctrl" style="width:32px;height:32px;font-size:15px" onclick="musicToggleMute()" title="Tắt / bật tiếng">🔊</button>
+                <input id="mpVol" type="range" class="mp-range" min="0" max="100" value="80" aria-label="Âm lượng">
+            </div>
+        </div>
+        <div class="px-3 pb-3 overflow-y-auto border-t" style="border-color:rgba(255,255,255,.15)">
+            <div class="px-2 pt-3 pb-1 text-[11px] font-bold uppercase tracking-widest opacity-60">Danh sách phát</div>
+            <div id="mpList"></div>
         </div>
     </div>
 
@@ -3674,6 +3746,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             try { if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); } catch (e) { /* không hỗ trợ */ }
             renderSlide();
             scheduleNextSlide();
+            startSlideMusic();
         }
 
         function closeSlideshow() {
@@ -3681,7 +3754,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             if (box.classList.contains('hidden')) return;
             box.classList.replace('flex', 'hidden');
             clearTimeout(slideTimer);
-            if (slideAudio) slideAudio.pause();
+            stopSlideMusic();
             try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* bỏ qua */ }
         }
 
@@ -3731,9 +3804,11 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         function pickSlideMusic(event) {
             const file = event.target.files[0];
             if (!file) return;
-            if (slideAudio) { slideAudio.pause(); URL.revokeObjectURL(slideAudio.src); }
+            if (slideAudio) { slideAudio.pause(); if (slideCustomMusic) URL.revokeObjectURL(slideAudio.src); }
+            slideCustomMusic = true;
             slideAudio = new Audio(URL.createObjectURL(file));
             slideAudio.loop = true;
+            updateSlideMuteBtn();
             slideAudio.play().catch(() => showToast('Bấm lại 🎵 để phát nhạc.', '🎵'));
             showToast(`Đang phát: ${file.name}`, '🎵');
             event.target.value = '';
@@ -4083,6 +4158,198 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 if (viewMode === 'tree' && w && w !== treeLastWidth) { treeLastWidth = w; renderMemories(); }
             }, 200);
         });
+
+        /**
+         * =====================================================================
+         * 🎧 MÁY NGHE NHẠC A12
+         * ---------------------------------------------------------------------
+         * File nhạc nằm cạnh index.html (nhac-01.mp3 … nhac-10.mp3). Bài 03 và 09 dành riêng
+         * cho trình chiếu nên không có trong danh sách phát chính.
+         * Có: phát/tạm dừng, bài trước/sau, tua, ngẫu nhiên, lặp (tất cả / 1 bài),
+         * âm lượng, điều khiển trên màn hình khóa điện thoại (Media Session).
+         * =====================================================================
+         */
+        // Tên file có dấu và khoảng trắng → mã hóa để trình duyệt tải đúng
+        function nhacUrl(name) { return encodeURIComponent(name.normalize('NFC')); }
+        const PLAYLIST = [
+            { src: nhacUrl('nhac-01.mp3'), title: '🌧️', vibe: 'chill' },
+            { src: nhacUrl('nhac-02.mp3'), title: '🏫', vibe: 'chill' },
+            { src: nhacUrl('nhac-04.mp3'), title: '🚉', vibe: 'deep' },
+            { src: nhacUrl('nhac-05.mp3'), title: '🌼', vibe: 'chill' },
+            { src: nhacUrl('nhac-06.mp3'), title: '💔', vibe: 'jersey' },
+            { src: nhacUrl('nhac-07.mp3'), title: '😵‍💫', vibe: 'drill' },
+            { src: nhacUrl('nhac-08.mp3'), title: '☔', vibe: 'lofi' },
+            { src: nhacUrl('nhac-10.mp3'), title: '🔥', vibe: 'rage' }
+        ];
+        const SLIDE_TRACKS = [
+            { src: nhacUrl('nhac-03.mp3'), title: '💌' },
+            { src: nhacUrl('nhac-09.mp3'), title: '🫶' }
+        ];
+        const MUSIC_KEY = 'a12_music';
+        const music = { audio: new Audio(), index: 0, shuffle: false, repeat: 'all', volume: 0.8, muted: false, seeking: false, history: [] };
+        music.audio.preload = 'none';
+
+        function fmtTime(t) {
+            if (!isFinite(t) || t < 0) t = 0;
+            return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+        }
+        function saveMusicPrefs() {
+            try { localStorage.setItem(MUSIC_KEY, JSON.stringify({ index: music.index, shuffle: music.shuffle, repeat: music.repeat, volume: music.volume, muted: music.muted })); } catch (e) { /* bỏ qua */ }
+        }
+        function loadTrack(i, autoplay) {
+            music.index = (i + PLAYLIST.length) % PLAYLIST.length;
+            music.audio.src = PLAYLIST[music.index].src;
+            saveMusicPrefs();
+            renderMusicPanel();
+            updateMediaSession();
+            if (autoplay) musicPlay();
+        }
+        function musicPlay() {
+            if (!music.audio.src) loadTrack(music.index, false);
+            music.audio.play().catch(() => showToast('Bấm ▶ lần nữa để phát nhạc nhé.', '🎵'));
+        }
+        function musicToggle() { music.audio.paused ? musicPlay() : music.audio.pause(); }
+        function musicNext(auto) {
+            if (music.repeat === 'one' && auto) { music.audio.currentTime = 0; musicPlay(); return; }
+            music.history.push(music.index);
+            let next;
+            if (music.shuffle && PLAYLIST.length > 1) {
+                do { next = Math.floor(Math.random() * PLAYLIST.length); } while (next === music.index);
+            } else {
+                next = music.index + 1;
+                if (next >= PLAYLIST.length && music.repeat === 'off' && auto) { music.audio.pause(); music.audio.currentTime = 0; renderMusicPanel(); return; }
+            }
+            loadTrack(next, true);
+        }
+        function musicPrev() {
+            if (music.audio.currentTime > 3) { music.audio.currentTime = 0; return; } // đang nghe >3s thì về đầu bài
+            const prev = music.shuffle && music.history.length ? music.history.pop() : music.index - 1;
+            loadTrack(prev, true);
+        }
+        function musicToggleShuffle() { music.shuffle = !music.shuffle; saveMusicPrefs(); renderMusicPanel(); showToast(music.shuffle ? 'Bật phát ngẫu nhiên' : 'Tắt phát ngẫu nhiên', '🔀'); }
+        function musicCycleRepeat() {
+            music.repeat = music.repeat === 'all' ? 'one' : music.repeat === 'one' ? 'off' : 'all';
+            saveMusicPrefs(); renderMusicPanel();
+            showToast(music.repeat === 'all' ? 'Lặp cả danh sách' : music.repeat === 'one' ? 'Lặp 1 bài' : 'Tắt lặp', '🔁');
+        }
+        function musicToggleMute() { music.muted = !music.muted; music.audio.muted = music.muted; saveMusicPrefs(); renderMusicPanel(); }
+        function toggleMusicPanel(force) {
+            const panel = document.getElementById('musicPanel');
+            const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
+            panel.classList.toggle('open', open);
+            if (open) renderMusicPanel();
+        }
+
+        function renderMusicPanel() {
+            const t = PLAYLIST[music.index];
+            const playing = !music.audio.paused;
+            document.getElementById('musicFab').classList.toggle('playing', playing);
+            document.getElementById('musicFab').title = playing ? `Đang phát: ${t.title}` : 'Mở máy nghe nhạc';
+            document.getElementById('mpNowBox').classList.toggle('playing-now', playing);
+            document.getElementById('mpTitle').textContent = t.title;
+            document.getElementById('mpSub').textContent = `A12 Radio · bài ${music.index + 1}/${PLAYLIST.length}`;
+            document.getElementById('mpPlay').textContent = playing ? '⏸' : '▶';
+            document.getElementById('mpShuffle').classList.toggle('on', music.shuffle);
+            const rp = document.getElementById('mpRepeat');
+            rp.textContent = music.repeat === 'one' ? '🔂' : '🔁';
+            rp.classList.toggle('on', music.repeat !== 'off');
+            rp.title = music.repeat === 'all' ? 'Đang lặp cả danh sách' : music.repeat === 'one' ? 'Đang lặp 1 bài' : 'Không lặp';
+            document.getElementById('mpMute').textContent = music.muted || music.volume === 0 ? '🔇' : '🔊';
+            document.getElementById('mpVol').value = Math.round(music.volume * 100);
+            document.getElementById('mpList').innerHTML = PLAYLIST.map((tr, i) => `
+                <button type="button" class="mp-track ${i === music.index ? 'current' : ''} ${i === music.index && playing ? 'playing-now' : ''}" onclick="loadTrack(${i}, true)">
+                    <span class="w-5 text-center opacity-70 text-xs">${i === music.index ? '<span class="mp-eq"><i></i><i></i><i></i><i></i></span>' : i + 1}</span>
+                    <span class="text-xl leading-none">${escapeHtml(tr.title)}</span>
+                </button>`).join('');
+            updateMusicTime();
+        }
+        function updateMusicTime() {
+            const a = music.audio;
+            document.getElementById('mpCur').textContent = fmtTime(a.currentTime);
+            document.getElementById('mpDur').textContent = fmtTime(a.duration);
+            if (!music.seeking) document.getElementById('mpSeek').value = a.duration ? Math.round(a.currentTime / a.duration * 1000) : 0;
+        }
+        function updateMediaSession() {
+            if (!('mediaSession' in navigator)) return;
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({ title: PLAYLIST[music.index].title, artist: 'A12 Radio', album: 'Sổ Kỷ Niệm A12',
+                    artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+            } catch (e) { /* bỏ qua */ }
+        }
+
+        (function initMusicPlayer() {
+            try {
+                const p = JSON.parse(localStorage.getItem(MUSIC_KEY) || '{}');
+                if (Number.isInteger(p.index) && p.index >= 0 && p.index < PLAYLIST.length) music.index = p.index;
+                if (typeof p.shuffle === 'boolean') music.shuffle = p.shuffle;
+                if (['all', 'one', 'off'].includes(p.repeat)) music.repeat = p.repeat;
+                if (typeof p.volume === 'number') music.volume = Math.min(1, Math.max(0, p.volume));
+                if (typeof p.muted === 'boolean') music.muted = p.muted;
+            } catch (e) { /* bỏ qua */ }
+            const a = music.audio;
+            a.volume = music.volume; a.muted = music.muted;
+            a.src = PLAYLIST[music.index].src;
+            ['play', 'pause'].forEach(ev => a.addEventListener(ev, renderMusicPanel));
+            a.addEventListener('timeupdate', updateMusicTime);
+            a.addEventListener('loadedmetadata', updateMusicTime);
+            a.addEventListener('ended', () => musicNext(true));
+            a.addEventListener('error', () => { if (a.src) showToast('Không tải được bài này, chuyển bài khác.', '⚠️'); });
+            const seek = document.getElementById('mpSeek');
+            seek.addEventListener('input', () => { music.seeking = true; document.getElementById('mpCur').textContent = fmtTime((seek.value / 1000) * (a.duration || 0)); });
+            seek.addEventListener('change', () => { if (a.duration) a.currentTime = (seek.value / 1000) * a.duration; music.seeking = false; });
+            document.getElementById('mpVol').addEventListener('input', e => {
+                music.volume = e.target.value / 100; a.volume = music.volume;
+                if (music.muted && music.volume > 0) { music.muted = false; a.muted = false; }
+                saveMusicPrefs(); document.getElementById('mpMute').textContent = music.muted || music.volume === 0 ? '🔇' : '🔊';
+            });
+            if ('mediaSession' in navigator) {
+                const ms = navigator.mediaSession;
+                try {
+                    ms.setActionHandler('play', musicPlay);
+                    ms.setActionHandler('pause', () => a.pause());
+                    ms.setActionHandler('previoustrack', musicPrev);
+                    ms.setActionHandler('nexttrack', () => musicNext(false));
+                    ms.setActionHandler('seekto', d => { if (d.seekTime != null) a.currentTime = d.seekTime; });
+                } catch (e) { /* trình duyệt cũ */ }
+            }
+            renderMusicPanel();
+            updateMediaSession();
+        })();
+
+        /* ---------- Nhạc riêng cho trình chiếu (bài 03 & 09) ---------- */
+        let slideTrackIndex = 0;
+        let slideCustomMusic = false;
+        let musicWasPlayingBeforeSlide = false;
+        function startSlideMusic() {
+            musicWasPlayingBeforeSlide = !music.audio.paused;
+            music.audio.pause();
+            if (!slideAudio) {
+                slideAudio = new Audio(SLIDE_TRACKS[slideTrackIndex].src);
+                slideAudio.addEventListener('ended', () => {
+                    if (slideCustomMusic) return;
+                    slideTrackIndex = (slideTrackIndex + 1) % SLIDE_TRACKS.length;
+                    slideAudio.src = SLIDE_TRACKS[slideTrackIndex].src;
+                    slideAudio.play().catch(() => {});
+                });
+            }
+            slideAudio.volume = music.volume || 0.8;
+            slideAudio.play().catch(() => {});
+            updateSlideMuteBtn();
+        }
+        function stopSlideMusic() {
+            if (slideAudio) slideAudio.pause();
+            if (musicWasPlayingBeforeSlide) musicPlay();
+        }
+        function toggleSlideMusicMute() {
+            if (!slideAudio) return;
+            slideAudio.muted = !slideAudio.muted;
+            if (!slideAudio.muted && slideAudio.paused) slideAudio.play().catch(() => {});
+            updateSlideMuteBtn();
+        }
+        function updateSlideMuteBtn() {
+            const b = document.getElementById('slideMuteBtn');
+            if (b) b.textContent = slideAudio && slideAudio.muted ? '🔇' : '🔊';
+        }
 
         // Khởi chạy ứng dụng khi tải trang
         window.onload = () => {
