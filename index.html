@@ -145,7 +145,7 @@
         .tree-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
                      font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; padding: 0 7px;
                      border-radius: 9999px; background: rgba(255,255,255,.9); color: #14532d; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
-        .tree-narrow .tree-name { font-size: 9px; padding: 0 5px; margin-top: 2px; }
+        .tree-narrow .tree-name { font-size: 8px; padding: 0 4px; margin-top: 1px; }
         .tree-narrow .tree-leaf-in { border-width: 2px; }
         .tree-like { position: absolute; top: -7px; right: -9px; font-size: 10px; font-weight: 700; line-height: 1.6;
                      padding: 0 5px; border-radius: 9999px; background: #f43f5e; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
@@ -3996,6 +3996,8 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         //  - round: hình bầu dục (máy tính)
         //  - cloud: tán mây nhiều chùm như cây hoạt hình (điện thoại)
         //  - cone : cây thông hình nón (Noel)
+        //  - oak  : cây cổ thụ — tán lệch gồm nhiều chùm lá to nhỏ khác nhau
+        const OAK_CLUSTERS = [[-0.5, -0.1, 0.5, 0.45], [-0.05, -0.5, 0.55, 0.45], [0.48, -0.25, 0.48, 0.45], [0.58, 0.28, 0.42, 0.36], [-0.12, 0.25, 0.6, 0.42], [-0.7, 0.38, 0.3, 0.28]];
         const TREE_LOBES = [[0, -0.55, 0.5], [-0.5, -0.12, 0.52], [0.5, -0.12, 0.52], [0, 0.05, 0.62], [-0.42, 0.5, 0.5], [0.42, 0.5, 0.5]];
         function shapeLevel(shape, nx, ny) {
             if (shape === 'cone') {
@@ -4004,6 +4006,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             }
             if (shape === 'cloud') {
                 return Math.min(...TREE_LOBES.map(([lx, ly, r]) => Math.hypot(nx - lx, ny - ly) / r));
+            }
+            if (shape === 'oak') {
+                return Math.min(...OAK_CLUSTERS.map(([lx, ly, rx, ry]) => Math.hypot((nx - lx) / rx, (ny - ly) / ry)));
             }
             return nx * nx + ny * ny;
         }
@@ -4133,12 +4138,12 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const S = SEASONS[effectiveSeason()] || SEASONS.xuan;
             const n = list.length;
             const narrowTree = W < 560;
-            const shape = !narrowTree && S.deco === 'noel' ? 'cone' : 'round';
-            const s = W < 480 ? 42 : W < 900 ? 60 : 76;           // cỡ lá (điện thoại nhỏ hơn để cây gọn)
-            const d = s * 1.24;                                    // khoảng cách ngang giữa 2 lá
-            const dy = Math.max(d * 0.87, s + (narrowTree ? 13 : 16)); // khoảng cách dọc (chừa chỗ ghi tên)
-            const ratio = shape === 'cone' ? 1.25 : narrowTree ? 1.0 : (S.deco === 'tet' ? 0.62 : 0.72);
-            const aMax = Math.max(d, W / 2 - s / 2 - 10);
+            const shape = S.deco === 'noel' ? 'cone' : 'oak';
+            const s = W < 480 ? (shape === 'oak' ? 36 : 40) : W < 900 ? 60 : 76;           // cỡ lá (điện thoại nhỏ hơn để cây gọn)
+            const d = s * (narrowTree ? 1.18 : 1.24);              // khoảng cách ngang giữa 2 lá
+            const dy = Math.max(d * 0.87, s + (narrowTree ? 11 : 16)); // khoảng cách dọc (chừa chỗ ghi tên)
+            const ratio = shape === 'cone' ? 1.3 : narrowTree ? 0.95 : (S.deco === 'tet' ? 0.62 : 0.7);
+            const aMax = Math.max(d, W / 2 - s * (shape === 'oak' ? 1.05 : 0.5) - 10);
             let a, b;
             if (treeCells(aMax, aMax * ratio, d, dy, shape).length >= n) {
                 let lo = d * 0.6, hi = aMax;                       // ít thẻ → cây nhỏ, tròn trịa
@@ -4156,13 +4161,21 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const minX = Math.min(...cells.map(c => c.x)), maxX = Math.max(...cells.map(c => c.x));
             const cx = W / 2;
             const topPad = 44;                                     // chỗ cho thanh chọn mùa + chim bay
-            const cy = topPad - minY + s / 2 + s * 0.9 + 8;
+            // Viền tán cây cổ thụ: dò biên của các chùm lá theo từng hướng (tọa độ chuẩn hóa)
+            const oakEdge = shape === 'oak' ? Array.from({ length: 96 }, (_, q) => {
+                const th = q / 96 * Math.PI * 2, c0 = Math.cos(th), s0 = Math.sin(th);
+                let t = 2;
+                while (t > 0 && shapeLevel('oak', c0 * t, s0 * t) > 1) t -= 0.01;
+                return [th, t];
+            }) : null;
+            const topExt = oakEdge ? Math.max(-minY, -Math.min(...oakEdge.map(([th, t]) => Math.sin(th) * t)) * b) : -minY;
+            const cy = topPad + topExt + s / 2 + s * (shape === 'cone' ? 0.9 : 0.55) + 8;
             const canopyBottom = cy + maxY + s / 2;
             const teacherH = narrowTree ? 128 : Math.max(150, Math.min(210, s * 2.7));
             const trunkH = narrowTree ? teacherH + 18 : Math.max(teacherH - 10, s * 2.6);
             const groundY = canopyBottom + trunkH;
             const H = groundY + 52;                                // chỗ cho tên cô giáo
-            const tw = s * 1.1;
+            const tw = s * (shape === 'oak' ? 1.3 : 1.1);
             const pts = cells.map((c, i) => ({ m: list[i], i, x: cx + c.x, y: cy + c.y }));
 
             const fx = v => v.toFixed(1);
@@ -4172,9 +4185,36 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             // Nền tán: một đường viền trơn bao quanh tất cả lá (không còn các vòng tròn lồi ra)
             const canopyPath = (r, dyOff) => {
                 if (shape === 'cone') {
-                    const pad = r * 0.4;
-                    const ax = cx, ay = cy - b - pad * 1.6 + dyOff, by2 = cy + b + pad + dyOff;
-                    return `M${fx(ax)} ${fx(ay)} Q${fx(cx + a * 0.55)} ${fx((ay + by2) / 2)} ${fx(cx + a + pad)} ${fx(by2)} Q${fx(cx)} ${fx(by2 + pad)} ${fx(cx - a - pad)} ${fx(by2)} Q${fx(cx - a * 0.55)} ${fx((ay + by2) / 2)} ${fx(ax)} ${fx(ay)} Z`;
+                    // Cây thông xếp 4 tầng, mép nhọn răng cưa
+                    const pad = r * 0.55;
+                    const ay = cy - b - pad * 1.8 + dyOff, baseY = cy + b + pad + dyOff, Ht = baseY - ay;
+                    const halfAt = y => (y - ay) / Ht * (a + pad * 1.2);
+                    const tiers = 4, right = [];
+                    for (let q = 1; q <= tiers; q++) {
+                        const yb = ay + Ht * q / tiers;
+                        if (q > 1) right.push([cx + halfAt(ay + Ht * (q - 1) / tiers) * 0.72, ay + Ht * (q - 1) / tiers]);
+                        right.push([cx + halfAt(yb) * 1.08, yb]);
+                    }
+                    const left = right.map(([x, y]) => [cx * 2 - x, y]).reverse();
+                    const ptsP = [[cx, ay], ...right, [cx, baseY + pad * 0.3], ...left];
+                    return 'M' + ptsP.map(([x, y]) => `${fx(x)} ${fx(y)}`).join(' L') + ' Z';
+                }
+                if (shape === 'oak') {
+                    // Cây cổ thụ: viền lượn sóng theo các chùm lá, thêm gợn nhỏ cho tự nhiên
+                    const ring = oakEdge.map(([th, t], q) => {
+                        const c0 = Math.cos(th), s0 = Math.sin(th);
+                        const nx0 = c0 * a, ny0 = s0 * b, len = Math.hypot(nx0, ny0) || 1;
+                        const wob = r * (1 + 0.1 * Math.sin(th * 9 + 1.3) + 0.06 * Math.sin(th * 15));
+                        const x = cx + c0 * t * a + nx0 / len * wob, y = cy + s0 * t * b + ny0 / len * wob + dyOff;
+                        return [Math.min(W - 3, Math.max(3, x)), y];
+                    });
+                    const m = ring.length;
+                    let d = `M${fx(ring[0][0])} ${fx(ring[0][1])}`;
+                    for (let q = 0; q < m; q++) {
+                        const p0 = ring[(q - 1 + m) % m], p1 = ring[q], p2 = ring[(q + 1) % m], p3 = ring[(q + 2) % m];
+                        d += ` C${fx(p1[0] + (p2[0] - p0[0]) / 6)} ${fx(p1[1] + (p2[1] - p0[1]) / 6)} ${fx(p2[0] - (p3[0] - p1[0]) / 6)} ${fx(p2[1] - (p3[1] - p1[1]) / 6)} ${fx(p2[0])} ${fx(p2[1])}`;
+                    }
+                    return d + ' Z';
                 }
                 // Tán hình bầu dục mềm bao trọn mọi lá (không còn các vòng tròn lồi ra)
                 const ex = cx, ey = cy + (minY + maxY) / 2;
@@ -4209,10 +4249,12 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 dots = pts.map((p, i) => { const [x, y] = around(p, i, 0); return `<circle cx="${fx(x)}" cy="${fx(y)}" r="${fx(s * 0.08)}" fill="${S.dots}"/>`; }).join('');
             }
             const by = canopyBottom - s * 0.6;
-            const boughs = (shape === 'cone' ? [[0, -0.55]] : [[-0.75, 0.1], [0.75, -0.05], [-0.4, -0.6], [0.35, -0.7], [0, -0.35]]).map(([dx, dyy]) => {
-                const ex = cx + halfW * dx, ey = midY + halfH * dyy;
+            const boughs = (shape === 'cone' ? [[0, -0.55]] : [[-0.75, 0.1], [0.75, -0.05], [-0.4, -0.6], [0.35, -0.7], [0, -0.35]]).map(([dx, dyy], q) => {
+                let ex = cx + halfW * dx, ey = midY + halfH * dyy;
+                if (shape === 'oak') { const c = OAK_CLUSTERS[q]; ex = cx + c[0] * a; ey = cy + c[1] * b; }
                 return `<path d="M${fx(cx)} ${fx(by)} C${fx(cx)} ${fx((by + ey) / 2)} ${fx(ex)} ${fx(by - (by - ey) * 0.35)} ${fx(ex)} ${fx(ey)}"/>`;
             }).join('');
+            const roots = shape === 'oak' ? `<path d="M${fx(cx - tw * 0.4)} ${fx(groundY - 8)} Q${fx(cx - tw * 1.3)} ${fx(groundY - 4)} ${fx(cx - tw * 2)} ${fx(groundY + 4)} L${fx(cx - tw * 0.9)} ${fx(groundY + 4)} Z M${fx(cx + tw * 0.4)} ${fx(groundY - 8)} Q${fx(cx + tw * 1.2)} ${fx(groundY - 2)} ${fx(cx + tw * 1.8)} ${fx(groundY + 4)} L${fx(cx + tw * 0.8)} ${fx(groundY + 4)} Z"/>` : '';
             const trunk = `M${fx(cx - tw * 0.3)} ${fx(by)} L${fx(cx - tw * 0.48)} ${fx(groundY - 22)} Q${fx(cx - tw * 0.8)} ${fx(groundY)} ${fx(cx - tw * 1.4)} ${fx(groundY)} `
                 + `L${fx(cx + tw * 1.4)} ${fx(groundY)} Q${fx(cx + tw * 0.8)} ${fx(groundY)} ${fx(cx + tw * 0.48)} ${fx(groundY - 22)} L${fx(cx + tw * 0.3)} ${fx(by)} Z`;
             // Phông nền: trời, mây, trăng sao, đồi núi
@@ -4281,6 +4323,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                     ${backdrop}
                     ${sun}
                     <path d="${trunk}" fill="${S.trunk || '#8b5a2b'}"/>
+                    <g fill="${S.trunk || '#8b5a2b'}">${roots}</g>
                     <path d="M${fx(cx - tw * 0.08)} ${fx(by + 20)} L${fx(cx - tw * 0.16)} ${fx(groundY - 26)}" stroke="#5c3a1a" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
                     <g fill="${S.dark}" opacity="0.6">${blobs(s * 0.92, 6)}</g>
                     <g fill="${S.light}" opacity="${S.snow ? 0.75 : 0.55}">${blobs(s * 0.8, -4)}</g>
