@@ -145,6 +145,11 @@
         .tree-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
                      font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; padding: 0 7px;
                      border-radius: 9999px; background: rgba(255,255,255,.9); color: #14532d; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+        .crown-silver { filter: grayscale(1) brightness(1.45) contrast(1.1); display: inline-block; }
+        .tree-leaf.has-role { z-index: 5; }
+        .tree-role { position: absolute; top: -11px; left: -10px; z-index: 2; font-size: 19px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+        .tree-narrow .tree-role { font-size: 14px; top: -8px; left: -7px; }
+        .role-chip { display: inline-flex; align-items: center; gap: 2px; }
         .tree-narrow .tree-name { font-size: 8px; padding: 0 4px; margin-top: 1px; }
         .tree-narrow .tree-leaf-in { border-width: 2px; }
         .tree-like { position: absolute; top: -7px; right: -9px; font-size: 10px; font-weight: 700; line-height: 1.6;
@@ -462,6 +467,7 @@
             </div>
         </div>
 
+        <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto pb-2"></div>
         <div id="friendFilterPills" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
     </section>
 
@@ -1090,6 +1096,24 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" id="bgWalkToggle" class="w-4 h-4"> <span>🚶 Các bạn trong lớp đi dạo (bấm vào bạn nào để mở kỷ niệm)</span>
                 </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SỬA NAM / NỮ (chỉ chủ sổ)                                               -->
+    <!-- ===================================================================== -->
+    <div id="genderModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onclick="if(event.target===this) closeGenderModal()">
+        <div class="bg-theme-card border rounded-3xl w-full max-w-lg p-6 shadow-2xl animate-fade-up max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-color);">
+                <h2 class="heading-font text-xl font-bold">👦👧 Sửa Nam / Nữ</h2>
+                <button onclick="closeGenderModal()" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10">✕</button>
+            </div>
+            <p class="text-xs text-theme-secondary mt-3">Bấm vào tên để đổi 👦 ↔ 👧. Lưu xong ai mở app cũng thấy đúng.</p>
+            <div id="genderList" class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-1"></div>
+            <div class="flex justify-end gap-2 pt-4">
+                <button onclick="closeGenderModal()" class="px-4 py-2 rounded-xl border text-sm">Hủy</button>
+                <button onclick="saveGenders()" class="px-5 py-2 rounded-xl bg-theme-accent text-white text-sm font-semibold">Lưu</button>
             </div>
         </div>
     </div>
@@ -1731,6 +1755,7 @@
          * =====================================================================
          */
         function renderFriendFilters() {
+            renderCategoryPills();
             const container = document.getElementById('friendFilterPills');
             const friendCounts = {};
 
@@ -1759,7 +1784,9 @@
                 </button>
             `;
 
-            uniqueFriends.forEach(name => {
+            const shownFriends = uniqueFriends.filter(matchCategory);
+            if (activeCategory === 'BCS') shownFriends.sort((a, b) => roleOf(a).rank - roleOf(b).rank);
+            shownFriends.forEach(name => {
                 const isActive = activeFriendFilter === name;
                 html += `
                     <button data-friend="${escapeHtml(name)}" onclick="setFriendFilter(this.dataset.friend)"
@@ -1768,7 +1795,7 @@
                                     ? 'bg-theme-accent text-white border-transparent shadow-sm'
                                     : 'bg-theme-card hover:opacity-80'
                             }">
-                        <span>👤 ${escapeHtml(name)}</span>
+                        <span>${nameWithRoleHtml(name)}</span>
                         <span class="opacity-75 text-xs">(${friendCounts[name]})</span>
                     </button>
                 `;
@@ -1829,7 +1856,7 @@
                                      class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
                                 
                                 <span class="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-bold bg-black/60 text-white backdrop-blur-md shadow-sm">
-                                    👤 ${escapeHtml(mem.friendName)}
+                                    ${nameWithRoleHtml(mem.friendName)}
                                 </span>
 
                                 ${canEditCards() ? `
@@ -1878,7 +1905,8 @@
             if (!mem) return;
 
             document.getElementById('lightboxImg').src = safeImageSrc(mem.image, 'placeholder.svg');
-            document.getElementById('lightboxFriendBadge').textContent = `👤 ${mem.friendName}`;
+            const role = roleOf(mem.friendName);
+            document.getElementById('lightboxFriendBadge').innerHTML = nameWithRoleHtml(mem.friendName) + (role ? ` · ${escapeHtml(role.title)}` : '');
             document.getElementById('lightboxTitle').textContent = mem.title;
             document.getElementById('lightboxDate').textContent = mem.date ? `📅 ${formatDateVN(mem.date)}` : '';
             document.getElementById('lightboxLocation').textContent = mem.location ? `📍 ${mem.location}` : '';
@@ -2222,6 +2250,7 @@
                 closeSlideshow();
                 closeHistoryModal();
                 closeBgModal();
+                closeGenderModal();
                 closeMemoryModal();
                 closeHeaderEditModal();
                 closeThemeDrawer();
@@ -3029,6 +3058,7 @@ ${buildDataContextForAI()}`;
                 const email = (user && user.email || '').toLowerCase();
                 isEditUnlocked = !!user && getOwnerEmails().includes(email);
                 updateLockUI();
+                renderFriendFilters();
                 renderMemories();
                 checkBackupReminder();
                 if (user && !isEditUnlocked) {
@@ -3060,6 +3090,13 @@ ${buildDataContextForAI()}`;
             }, err => console.warn('Lỗi đọc cài đặt:', err));
 
             startSocialListeners();
+
+            fb.onSnapshot(fb.doc(fb.db, 'book', 'roster'), snap => {
+                const d = snap.exists() ? (snap.data() || {}) : {};
+                genderOverrides = d.genders && typeof d.genders === 'object' ? d.genders : {};
+                renderFriendFilters();
+                renderMemories();
+            }, err => console.warn('Lỗi đọc danh sách lớp:', err));
 
             fb.onSnapshot(fb.doc(fb.db, 'book', 'teacher'), snap => {
                 const d = snap.exists() ? (snap.data() || {}) : {};
@@ -3940,7 +3977,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const query = document.getElementById('searchInput').value.toLowerCase().trim();
             const sortBy = document.getElementById('sortSelect').value;
             const list = appData.memories.filter(mem => {
-                const matchFriend = activeFriendFilter === 'ALL' || mem.friendName.trim() === activeFriendFilter;
+                const matchFriend = (activeFriendFilter === 'ALL' || mem.friendName.trim() === activeFriendFilter) && matchCategory(mem.friendName);
                 const matchQuery = !query ||
                     mem.friendName.toLowerCase().includes(query) ||
                     mem.title.toLowerCase().includes(query) ||
@@ -3949,6 +3986,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 return matchFriend && matchQuery;
             });
             list.sort((a, b) => {
+                if (activeCategory === 'BCS' && activeFriendFilter === 'ALL') return roleOf(a.friendName).rank - roleOf(b.friendName).rank;
                 if (sortBy === 'newest') return (b.date || '').localeCompare(a.date || '');
                 if (sortBy === 'oldest') return (a.date || '').localeCompare(b.date || '');
                 if (sortBy === 'name') return a.friendName.localeCompare(b.friendName, 'vi');
@@ -4342,13 +4380,14 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 const ring = (m.cardTheme && m.cardTheme.accent) || S.rings[p.i % S.rings.length];
                 const likes = likesOf(m.id);
                 return `
-                    <button type="button" class="tree-leaf" data-id="${escapeHtml(m.id)}" onclick="openLightbox(this.dataset.id)"
+                    <button type="button" class="tree-leaf ${roleOf(m.friendName) ? 'has-role' : ''}" data-id="${escapeHtml(m.id)}" onclick="openLightbox(this.dataset.id)"
                             title="${escapeHtml(m.friendName + ' – ' + m.title)}" aria-label="${escapeHtml(m.friendName + ': ' + m.title)}"
                             style="left:${fx(p.x - s / 2)}px;top:${fx(p.y - s / 2)}px;width:${s}px;height:${s}px;animation-delay:${Math.min(p.i * 25, 1200)}ms">
                         <span class="tree-leaf-in" style="--ring:${escapeHtml(ring)};animation-delay:-${(p.i * 0.37 % 4.5).toFixed(2)}s">
                             <img src="${escapeHtml(safeImageSrc(m.image, 'placeholder.svg'))}" loading="lazy" alt=""
                                  onerror="this.onerror=null;this.src='placeholder.svg'">
                             ${likes ? `<span class="tree-like">❤️${likes}</span>` : ''}
+                            ${roleOf(m.friendName) ? `<span class="tree-role" title="${escapeHtml(roleOf(m.friendName).title)}">${roleIconMain(m.friendName)}</span>` : ''}
                             <span class="tree-name">${escapeHtml(shortFriendName(m.friendName))}</span>
                         </span>
                     </button>`;
@@ -4813,7 +4852,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 ? `<img src="${escapeHtml(safeImageSrc(p.image, ''))}" alt="" loading="lazy">`
                 : escapeHtml((shortFriendName(p.name)[0] || '?').toUpperCase());
             el.innerHTML = `<div class="walker-in" style="animation-delay:-${(Math.random() * 0.5).toFixed(2)}s">
-                    <span class="walker-name">${escapeHtml(shortFriendName(p.name))}</span>
+                    <span class="walker-name">${roleIconMain(p.name)}${escapeHtml(shortFriendName(p.name))}</span>
                     <div class="walker-head" style="background:${color}">${head}</div>
                     ${walkerSvg(i)}
                 </div>`;
@@ -5021,6 +5060,107 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             let bgResizeTimer = null;
             window.addEventListener('resize', () => { clearTimeout(bgResizeTimer); bgResizeTimer = setTimeout(applyPageBg, 300); });
         })();
+
+        /**
+         * =====================================================================
+         * ⭐ BAN CÁN SỰ & NAM / NỮ
+         * ---------------------------------------------------------------------
+         * Chức danh ghi sẵn trong code. Giới tính đoán sẵn theo tên; chủ sổ sửa
+         * được (lưu ở book/roster → ai mở app cũng thấy).
+         * icon 'silver' = vương miện bạc (👑 làm xám).
+         * =====================================================================
+         */
+        const normName = n => String(n || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+        const CLASS_ROLES = {
+            'huỳnh tấn khánh an':     { rank: 1, title: 'Lớp trưởng', icons: ['👑'] },
+            'phạm đỗ khánh an':       { rank: 2, title: 'Lớp phó', icons: ['silver'] },
+            'phạm quỳnh anh':         { rank: 3, title: 'Lớp phó văn thể mỹ & Thủ quỹ', icons: ['silver', '🎨', '💰'] },
+            'nguyễn trọng tấn':       { rank: 4, title: 'Lớp phó lao động', icons: ['silver', '🧹'] },
+            'lê tiến phát':           { rank: 5, title: 'Bí thư', icons: ['🌟'] },
+            'trần ngọc thảo trang':   { rank: 6, title: 'Tổ trưởng tổ 1', icons: ['🚩'] },
+            'nguyễn ngọc bảo châu':   { rank: 7, title: 'Tổ trưởng tổ 2', icons: ['🚩'] },
+            'bùi nguyễn ngọc diệp':   { rank: 8, title: 'Tổ trưởng tổ 3', icons: ['🚩'] },
+            'nguyễn phương chi':      { rank: 9, title: 'Tổ trưởng tổ 4', icons: ['🚩'] }
+        };
+        // Đoán sẵn: nữ (còn lại là nam). Chủ sổ sửa lại được trong "✏️ Sửa nam/nữ".
+        const DEFAULT_FEMALE = new Set(['phạm đỗ khánh an', 'bùi nguyễn ngọc diệp', 'trần thanh huyền', 'lê kim khuyên', 'nguyễn phương linh',
+            'nguyễn khánh my', 'vũ anh thư', 'bùi thảo nguyên', 'trần hà phương', 'vũ hà my', 'phạm bảo thy', 'trần ngọc thảo trang', 'phạm quỳnh anh',
+            'lê bảo trâm', 'nguyễn huỳnh huyền trân', 'hồ hoàng yến', 'lường thị hải yến', 'nguyễn ngọc bảo châu', 'nguyễn phương chi']);
+        let genderOverrides = {};
+        let activeCategory = 'ALL';
+
+        function roleOf(name) { return CLASS_ROLES[normName(name)] || null; }
+        function genderOf(name) {
+            const k = normName(name);
+            if (genderOverrides[k] === 'nam' || genderOverrides[k] === 'nu') return genderOverrides[k];
+            if (DEFAULT_FEMALE.has(k) || /(^| )thị( |$)/.test(k)) return 'nu';
+            return 'nam';
+        }
+        function iconHtml(ic) { return ic === 'silver' ? '<span class="crown-silver">👑</span>' : escapeHtml(ic); }
+        // Icon chính (lá cây, người đi dạo) và đầy đủ (thẻ, lightbox)
+        function roleIconMain(name) { const r = roleOf(name); return r ? iconHtml(r.icons[0]) : ''; }
+        function roleIconsAll(name) { const r = roleOf(name); return r ? r.icons.map(iconHtml).join('') : ''; }
+        function nameWithRoleHtml(name) {
+            const r = roleOf(name);
+            return r ? `<span class="role-chip">${roleIconsAll(name)}</span> ${escapeHtml(name)}` : `👤 ${escapeHtml(name)}`;
+        }
+        function matchCategory(name) {
+            if (activeCategory === 'BCS') return !!roleOf(name);
+            if (activeCategory === 'NAM') return genderOf(name) === 'nam';
+            if (activeCategory === 'NU') return genderOf(name) === 'nu';
+            return true;
+        }
+        function setCategory(cat) {
+            activeCategory = cat;
+            activeFriendFilter = 'ALL';
+            renderFriendFilters();
+            renderMemories();
+        }
+        function renderCategoryPills() {
+            const names = [...new Set(appData.memories.map(m => m.friendName.trim()).filter(Boolean))];
+            const count = f => names.filter(f).length;
+            const cats = [
+                ['ALL', '🌈 Cả lớp', names.length],
+                ['BCS', '⭐ Ban cán sự', count(n => !!roleOf(n))],
+                ['NAM', '👦 Nam', count(n => genderOf(n) === 'nam')],
+                ['NU', '👧 Nữ', count(n => genderOf(n) === 'nu')]
+            ];
+            document.getElementById('categoryPills').innerHTML = cats.map(([k, label, c]) => `
+                <button type="button" onclick="setCategory('${k}')"
+                        class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition border ${activeCategory === k ? 'bg-theme-accent text-white border-transparent shadow-sm' : 'bg-theme-card hover:opacity-80'}">
+                    ${label} <span class="opacity-75 text-xs">(${c})</span>
+                </button>`).join('')
+                + (isEditUnlocked ? `<button type="button" onclick="openGenderModal()" class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border bg-theme-card hover:opacity-80" title="Chỉ chủ sổ">✏️ Sửa nam/nữ</button>` : '');
+        }
+
+        let genderDraft = {};
+        function openGenderModal() {
+            if (!isEditUnlocked) return;
+            genderDraft = {};
+            [...new Set(appData.memories.map(m => m.friendName.trim()).filter(Boolean))].forEach(n => { genderDraft[normName(n)] = { name: n, g: genderOf(n) }; });
+            renderGenderList();
+            document.getElementById('genderModal').classList.replace('hidden', 'flex');
+        }
+        function closeGenderModal() { document.getElementById('genderModal').classList.replace('flex', 'hidden'); }
+        function renderGenderList() {
+            document.getElementById('genderList').innerHTML = Object.entries(genderDraft)
+                .sort((a, b) => a[1].name.localeCompare(b[1].name, 'vi'))
+                .map(([k, v]) => `<button type="button" data-k="${escapeHtml(k)}" onclick="toggleGenderDraft(this.dataset.k)"
+                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-sm text-left hover:opacity-80" style="border-color: var(--border-color);">
+                    <span class="truncate">${escapeHtml(v.name)}</span><span class="text-lg">${v.g === 'nu' ? '👧' : '👦'}</span></button>`).join('');
+        }
+        function toggleGenderDraft(k) { if (genderDraft[k]) { genderDraft[k].g = genderDraft[k].g === 'nu' ? 'nam' : 'nu'; renderGenderList(); } }
+        async function saveGenders() {
+            const genders = {};
+            Object.entries(genderDraft).forEach(([k, v]) => { genders[k] = v.g; });
+            genderOverrides = genders;
+            closeGenderModal();
+            renderFriendFilters(); renderMemories();
+            if (cloudMode === 'cloud') {
+                try { await fb.setDoc(fb.doc(fb.db, 'book', 'roster'), { genders }, { merge: true }); showToast('Đã lưu nam/nữ!', '✅'); }
+                catch (err) { showToast(describeCloudError(err), '⚠️'); }
+            }
+        }
 
         // Khởi chạy ứng dụng khi tải trang
         window.onload = () => {
