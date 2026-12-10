@@ -129,6 +129,79 @@
 
         /* Trình chiếu: hiệu ứng hiện thẻ */
         .slide-in { animation: slideIn 0.7s ease both; }
+        .slide-bg { position: absolute; inset: -8%; background-size: cover; background-position: center; filter: blur(38px) saturate(1.35) brightness(.55);
+                    opacity: 0; transition: opacity 1.4s ease; transform: scale(1.1); }
+        .slide-bg.on { opacity: 1; animation: slideBgDrift 24s ease-in-out infinite alternate; }
+        @keyframes slideBgDrift { to { transform: scale(1.22) translate(2%, -2%); } }
+        .slide-aurora i { position: absolute; width: 55vmax; height: 55vmax; border-radius: 50%; filter: blur(70px); opacity: .28; mix-blend-mode: screen; animation: slideAur 18s ease-in-out infinite alternate; }
+        .slide-aurora i:nth-child(1) { background: #ec4899; top: -20vmax; left: -15vmax; }
+        .slide-aurora i:nth-child(2) { background: #8b5cf6; bottom: -25vmax; right: -15vmax; animation-delay: -6s; }
+        .slide-aurora i:nth-child(3) { background: #f59e0b; top: 30%; left: 40%; width: 30vmax; height: 30vmax; opacity: .15; animation-delay: -12s; }
+        @keyframes slideAur { to { transform: translate(10vmax, 6vmax) scale(1.2); } }
+        .slide-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.65) 100%); }
+        .slide-grain { position: absolute; inset: -50%; pointer-events: none; opacity: .07; animation: slideGrain 1s steps(6) infinite;
+                       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+        @keyframes slideGrain { 0% { transform: translate(0,0); } 20% { transform: translate(-5%,3%); } 40% { transform: translate(4%,-4%); } 60% { transform: translate(-3%,5%); } 80% { transform: translate(5%,2%); } }
+        .slide-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+        .slide-fx .p { position: absolute; bottom: -40px; animation: slideRise var(--t) linear infinite; animation-delay: var(--d); opacity: 0; }
+        @keyframes slideRise { 0% { transform: translate(0,0) rotate(0); opacity: 0; } 12% { opacity: .85; } 85% { opacity: .6; }
+                               100% { transform: translate(var(--dx), -110vh) rotate(var(--r)); opacity: 0; } }
+        .slide-fx .bk { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55), rgba(255,255,255,0) 70%);
+                        animation: slideBokeh var(--t) ease-in-out infinite alternate; animation-delay: var(--d); }
+        @keyframes slideBokeh { from { transform: translate(0,0) scale(.8); opacity: .15; } to { transform: translate(var(--dx), -40px) scale(1.15); opacity: .55; } }
+        .slide-progress { background: linear-gradient(90deg, #f472b6, #fbbf24, #a78bfa); box-shadow: 0 0 12px rgba(244,114,182,.8); }
+        .slide-btn { width: 44px; height: 44px; border-radius: 9999px; background: rgba(255,255,255,.14); backdrop-filter: blur(8px); transition: background .2s, transform .2s; }
+        .slide-btn:hover { background: rgba(255,255,255,.3); transform: scale(1.08); }
+        /* Ảnh polaroid + băng keo + zoom chậm (Ken Burns) + tem ngày kiểu máy film */
+        .slide-polaroid { position: relative; margin: 0; background: #fffdf7; padding: 12px 12px 0; border-radius: 6px; box-shadow: 0 30px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.05);
+                          transform: rotate(var(--rot, -2deg)); max-width: 100%; }
+        .slide-photo-box { position: relative; overflow: hidden; border-radius: 2px; background: #111; }
+        .slide-photo-box img { display: block; max-height: 54vh; width: auto; max-width: 100%; }
+        .slide-kb { animation: slideKB var(--kb-t, 7s) ease-out both; transform-origin: var(--kb-o, 50% 50%); }
+        @keyframes slideKB { from { transform: scale(1.02); } to { transform: scale(1.14); } }
+        .slide-shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.28) 48%, transparent 60%); transform: translateX(-120%);
+                       animation: slideShine 1.6s .5s ease both; pointer-events: none; }
+        @keyframes slideShine { to { transform: translateX(120%); } }
+        .slide-datestamp { position: absolute; right: 10px; bottom: 8px; font: 700 15px/1 'Courier New', monospace; letter-spacing: .08em; color: #ff9a1f;
+                           text-shadow: 0 0 6px rgba(255,140,0,.9), 0 0 2px rgba(255,80,0,.8); opacity: .92; }
+        .slide-caption { font-family: 'Caveat', cursive; color: #374151; font-size: 26px; font-weight: 700; text-align: center; padding: 6px 8px 12px; line-height: 1.15; }
+        .slide-tape { position: absolute; top: -12px; width: 86px; height: 26px; background: rgba(253,230,138,.75); box-shadow: 0 2px 4px rgba(0,0,0,.15); z-index: 2; }
+        .slide-tape.l { left: -18px; transform: rotate(-32deg); }
+        .slide-tape.r { right: -18px; transform: rotate(30deg); background: rgba(249,168,212,.75); }
+        /* Kiểu chuyển cảnh (đổi lần lượt) */
+        .fx-zoom .slide-polaroid { animation: fxZoom .9s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes fxZoom { from { opacity: 0; transform: scale(.6) rotate(8deg); filter: blur(6px); } }
+        .fx-left .slide-polaroid { animation: fxLeft .9s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes fxLeft { from { opacity: 0; transform: translateX(-60vw) rotate(-25deg); } }
+        .fx-drop .slide-polaroid { animation: fxDrop 1s cubic-bezier(.3,1.4,.5,1) both; }
+        @keyframes fxDrop { from { opacity: 0; transform: translateY(-70vh) rotate(-12deg); } }
+        .fx-flip .slide-polaroid { animation: fxFlip 1s ease both; }
+        @keyframes fxFlip { from { opacity: 0; transform: perspective(900px) rotateY(-90deg); } }
+        .slide-txt { opacity: 0; animation: slideTxt .8s ease forwards; }
+        .slide-txt:nth-child(1) { animation-delay: .35s; } .slide-txt:nth-child(2) { animation-delay: .55s; }
+        .slide-txt:nth-child(3) { animation-delay: .75s; } .slide-txt:nth-child(4) { animation-delay: .95s; }
+        @keyframes slideTxt { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+        .slide-title { background: linear-gradient(90deg, #fff, #fde68a 60%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+        .slide-story { text-shadow: 0 2px 10px rgba(0,0,0,.5); }
+        /* Màn mở đầu / kết thúc */
+        .slide-cover { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+                       background: radial-gradient(circle at 50% 40%, rgba(76,29,149,.85), rgba(0,0,0,.95)); cursor: pointer; }
+        .slide-cover.show { display: flex; animation: coverIn .8s ease both; }
+        .slide-cover.hide { display: flex; animation: coverOut .8s ease forwards; pointer-events: none; }
+        @keyframes coverIn { from { opacity: 0; } } @keyframes coverOut { to { opacity: 0; transform: scale(1.15); } }
+        .slide-cover .big { font-family: 'Lora', serif; font-weight: 800; font-size: clamp(36px, 9vw, 84px); line-height: 1.1;
+                            background: linear-gradient(90deg, #fde68a, #f9a8d4, #a5f3fc, #fde68a); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+                            animation: introShine 4s linear infinite, coverPop 1s .2s cubic-bezier(.3,1.4,.5,1) both; }
+        @keyframes coverPop { from { opacity: 0; transform: scale(.6); letter-spacing: .3em; } }
+        .slide-cover .sub { margin-top: 14px; font-family: 'Caveat', cursive; font-size: clamp(22px, 5vw, 36px); opacity: 0; animation: slideTxt .9s .8s ease forwards; }
+        .slide-cover .ico { font-size: clamp(48px, 10vw, 80px); animation: introBob 2.4s ease-in-out infinite; }
+        .slide-cover .hint { position: absolute; bottom: 26px; font-size: 13px; opacity: .6; }
+        .slide-confetti { position: absolute; top: -40px; z-index: 21; pointer-events: none; animation: confFall var(--t) linear forwards; animation-delay: var(--d); }
+        @keyframes confFall { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); } }
+        @media (prefers-reduced-motion: reduce) {
+            .slide-bg.on, .slide-aurora i, .slide-grain, .slide-fx, .slide-kb, .slide-shine { animation: none !important; }
+            .slide-fx { display: none; }
+        }
         @keyframes slideIn {
             from { opacity: 0; transform: translateY(16px) scale(0.98); }
             to { opacity: 1; transform: none; }
@@ -1499,31 +1572,49 @@
     <!-- ===================================================================== -->
     <!-- TRÌNH CHIẾU KỶ NIỆM                                                     -->
     <!-- ===================================================================== -->
-    <div id="slideshowModal" class="fixed inset-0 z-[70] hidden flex-col bg-black text-white">
-        <div class="absolute top-0 left-0 right-0 h-1 bg-white/15"><div id="slideProgress" class="h-full bg-white/80" style="width:0%"></div></div>
-        <div class="flex-1 flex items-center justify-center p-4 sm:p-10 overflow-hidden">
-            <div id="slideCard" class="w-full max-w-5xl grid md:grid-cols-5 gap-6 items-center">
+    <div id="slideshowModal" class="fixed inset-0 z-[70] hidden flex-col bg-black text-white overflow-hidden">
+        <!-- Nền: ảnh mờ phóng to (2 lớp để chuyển mềm), quầng sáng, hạt bay, viền tối, hạt phim -->
+        <div id="slideBgA" class="slide-bg"></div><div id="slideBgB" class="slide-bg"></div>
+        <div class="slide-aurora"><i></i><i></i><i></i></div>
+        <div id="slideFx" class="slide-fx"></div>
+        <div class="slide-vignette"></div><div class="slide-grain"></div>
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-white/10 z-10"><div id="slideProgress" class="slide-progress h-full" style="width:0%"></div></div>
+        <div class="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-10 overflow-hidden">
+            <div id="slideCard" class="w-full max-w-5xl grid md:grid-cols-5 gap-6 sm:gap-10 items-center">
                 <div class="md:col-span-3 flex items-center justify-center">
-                    <img id="slideImg" src="" alt="" class="max-h-[62vh] w-auto max-w-full rounded-2xl shadow-2xl object-contain">
+                    <figure id="slidePhoto" class="slide-polaroid">
+                        <span class="slide-tape l"></span><span class="slide-tape r"></span>
+                        <div class="slide-photo-box">
+                            <img id="slideImg" src="" alt="" class="slide-kb">
+                            <span id="slideDate" class="slide-datestamp"></span>
+                            <span class="slide-shine"></span>
+                        </div>
+                        <figcaption id="slideCaption" class="slide-caption"></figcaption>
+                    </figure>
                 </div>
                 <div class="md:col-span-2 space-y-3 text-center md:text-left">
-                    <span id="slideFriend" class="inline-block px-3 py-1 rounded-full bg-white/15 text-sm font-semibold"></span>
-                    <h2 id="slideTitle" class="heading-font text-3xl sm:text-4xl font-bold leading-tight"></h2>
-                    <p id="slideMeta" class="text-sm text-white/70"></p>
-                    <p id="slideStory" class="story-font text-base sm:text-lg leading-relaxed text-white/90 whitespace-pre-line max-h-[30vh] overflow-y-auto"></p>
+                    <div class="slide-txt flex flex-wrap gap-2 justify-center md:justify-start">
+                        <span id="slideFriend" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-sm font-semibold"></span>
+                        <span id="slideLikes" class="hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-500/30 backdrop-blur text-sm font-semibold"></span>
+                    </div>
+                    <h2 id="slideTitle" class="slide-txt slide-title heading-font text-3xl sm:text-5xl font-bold leading-tight"></h2>
+                    <p id="slideMeta" class="slide-txt text-sm text-white/75"></p>
+                    <p id="slideStory" class="slide-txt slide-story story-font text-base sm:text-xl leading-relaxed text-white/95 whitespace-pre-line max-h-[30vh] overflow-y-auto"></p>
                 </div>
             </div>
         </div>
-        <div class="flex items-center justify-center gap-2 sm:gap-3 pb-6 text-lg">
-            <button onclick="changeSlide(-1)" title="Thẻ trước (←)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">◀</button>
-            <button id="slidePlayBtn" onclick="toggleSlidePlay()" title="Dừng / chạy (Space)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">⏸</button>
-            <button onclick="changeSlide(1)" title="Thẻ sau (→)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">▶</button>
-            <button id="slideMuteBtn" onclick="toggleSlideMusicMute()" title="Tắt / bật nhạc trình chiếu" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30">🔊</button>
-            <label title="Chọn nhạc nền từ máy" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer">🎵
+        <!-- Màn mở đầu / kết thúc -->
+        <div id="slideCover" class="slide-cover" onclick="skipSlideCover()"></div>
+        <div class="relative z-10 flex items-center justify-center gap-2 sm:gap-3 pb-6 text-lg">
+            <button onclick="changeSlide(-1)" title="Thẻ trước (←)" class="slide-btn">◀</button>
+            <button id="slidePlayBtn" onclick="toggleSlidePlay()" title="Dừng / chạy (Space)" class="slide-btn">⏸</button>
+            <button onclick="changeSlide(1)" title="Thẻ sau (→)" class="slide-btn">▶</button>
+            <button id="slideMuteBtn" onclick="toggleSlideMusicMute()" title="Tắt / bật nhạc trình chiếu" class="slide-btn">🔊</button>
+            <label title="Chọn nhạc nền từ máy" class="slide-btn flex items-center justify-center cursor-pointer">🎵
                 <input type="file" accept="audio/*" class="hidden" onchange="pickSlideMusic(event)">
             </label>
             <span id="slideCounter" class="text-sm text-white/70 w-16 text-center"></span>
-            <button onclick="closeSlideshow()" title="Thoát (Esc)" class="w-11 h-11 rounded-full bg-white/15 hover:bg-rose-500">✕</button>
+            <button onclick="closeSlideshow()" title="Thoát (Esc)" class="slide-btn hover:!bg-rose-500">✕</button>
         </div>
     </div>
 
@@ -4274,9 +4365,11 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const box = document.getElementById('slideshowModal');
             box.classList.replace('hidden', 'flex');
             try { if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); } catch (e) { /* không hỗ trợ */ }
+            slideFxIndex = 0;
+            buildSlideFx();
             renderSlide();
-            scheduleNextSlide();
             startSlideMusic();
+            showSlideCover('start', () => { renderSlide(); scheduleNextSlide(); });
         }
 
         function closeSlideshow() {
@@ -4284,19 +4377,93 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             if (box.classList.contains('hidden')) return;
             box.classList.replace('flex', 'hidden');
             clearTimeout(slideTimer);
+            clearTimeout(slideCoverTimer); slideCoverThen = null;
+            document.getElementById('slideCover').className = 'slide-cover';
             stopSlideMusic();
             try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* bỏ qua */ }
         }
 
+        const SLIDE_FX = ['fx-zoom', 'fx-left', 'fx-drop', 'fx-flip'];
+        let slideFxIndex = 0, slideBgFlip = false, slideCoverTimer = null, slideCoverThen = null;
+        function slideDateStamp(d) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
+            return m ? `'${m[1].slice(2)} ${m[2]} ${m[3]}` : '';
+        }
+        // Hạt bay lên (tim, lấp lánh, hoa) + đốm sáng mờ
+        function buildSlideFx() {
+            const box = document.getElementById('slideFx');
+            if (box.childElementCount) return;
+            const icons = ['💖', '✨', '🌸', '⭐', '💫', '🫧', '🍃', '💌'];
+            let html = '';
+            for (let i = 0; i < 22; i++) {
+                html += `<span class="p" style="left:${Math.random() * 98}%;font-size:${14 + Math.random() * 18}px;--t:${10 + Math.random() * 10}s;--d:${-Math.random() * 18}s;--dx:${(Math.random() - .5) * 160}px;--r:${(Math.random() - .5) * 360}deg">${icons[i % icons.length]}</span>`;
+            }
+            for (let i = 0; i < 14; i++) {
+                const s = 30 + Math.random() * 90;
+                html += `<span class="bk" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${s}px;height:${s}px;--t:${5 + Math.random() * 6}s;--d:${-Math.random() * 6}s;--dx:${(Math.random() - .5) * 60}px"></span>`;
+            }
+            box.innerHTML = html;
+        }
+        function showSlideCover(kind, then) {
+            const c = document.getElementById('slideCover');
+            clearTimeout(slideCoverTimer);
+            slideCoverThen = then || null;
+            c.innerHTML = kind === 'start'
+                ? `<div class="ico">🎬</div><div class="big">Thanh Xuân A12</div><div class="sub">${slideList.length} khoảnh khắc · một tập thể 💛</div><div class="hint">Chạm để bắt đầu</div>`
+                : `<div class="ico">💖</div><div class="big">Hết phim rồi…</div><div class="sub">nhưng kỷ niệm thì còn mãi. A12 mãi đỉnh! 🫶</div><div class="hint">Chạm để xem lại từ đầu</div>`;
+            c.className = 'slide-cover show';
+            if (kind === 'end') slideConfetti();
+            slideCoverTimer = setTimeout(skipSlideCover, kind === 'start' ? 2800 : 4500);
+        }
+        function skipSlideCover() {
+            const c = document.getElementById('slideCover');
+            if (!c.classList.contains('show')) return;
+            clearTimeout(slideCoverTimer);
+            c.className = 'slide-cover hide';
+            setTimeout(() => { if (c.classList.contains('hide')) c.className = 'slide-cover'; }, 800);
+            const then = slideCoverThen; slideCoverThen = null;
+            if (then) then();
+        }
+        function slideConfetti() {
+            const box = document.getElementById('slideshowModal');
+            const icons = ['🎉', '💖', '✨', '🎊', '🌸', '⭐', '💛', '🫶'];
+            for (let i = 0; i < 40; i++) {
+                const s = document.createElement('span');
+                s.className = 'slide-confetti';
+                s.textContent = icons[i % icons.length];
+                s.style.cssText = `left:${Math.random() * 100}%;font-size:${16 + Math.random() * 20}px;--t:${2.5 + Math.random() * 2}s;--d:${Math.random() * 1.2}s;--dx:${(Math.random() - .5) * 200}px;--r:${(Math.random() - .5) * 720}deg`;
+                box.appendChild(s);
+                setTimeout(() => s.remove(), 5000);
+            }
+        }
         function renderSlide() {
             const m = slideList[slideIndex];
             if (!m) return;
             const card = document.getElementById('slideCard');
-            card.classList.remove('slide-in');
+            card.classList.remove('slide-in', ...SLIDE_FX);
             void card.offsetWidth; // chạy lại hiệu ứng
-            card.classList.add('slide-in');
-            document.getElementById('slideImg').src = safeImageSrc(m.image, 'placeholder.svg');
-            document.getElementById('slideFriend').textContent = `👤 ${m.friendName}`;
+            card.classList.add(SLIDE_FX[slideFxIndex++ % SLIDE_FX.length]);
+            const src = safeImageSrc(m.image, 'placeholder.svg');
+            // nền ảnh mờ: đổi qua lại 2 lớp để mờ dần sang ảnh mới
+            slideBgFlip = !slideBgFlip;
+            const on = document.getElementById(slideBgFlip ? 'slideBgA' : 'slideBgB'), off = document.getElementById(slideBgFlip ? 'slideBgB' : 'slideBgA');
+            on.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+            on.classList.add('on'); off.classList.remove('on');
+            const img = document.getElementById('slideImg');
+            img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
+            img.style.setProperty('--kb-t', `${SLIDE_SECONDS + 1.5}s`);
+            img.style.setProperty('--kb-o', `${20 + Math.random() * 60}% ${20 + Math.random() * 60}%`);
+            img.src = src;
+            const shine = document.querySelector('#slidePhoto .slide-shine');
+            shine.style.animation = 'none'; void shine.offsetWidth; shine.style.animation = '';
+            document.getElementById('slidePhoto').style.setProperty('--rot', `${((slideIndex * 7) % 9) - 4}deg`);
+            document.getElementById('slideDate').textContent = slideDateStamp(m.date);
+            document.getElementById('slideCaption').textContent = m.friendName;
+            const likes = likeCounts[m.id] || 0;
+            const lk = document.getElementById('slideLikes');
+            lk.textContent = `❤️ ${likes}`;
+            lk.classList.toggle('hidden', !likes);
+            document.getElementById('slideFriend').innerHTML = nameWithRoleHtml(m.friendName);
             document.getElementById('slideTitle').textContent = m.title;
             document.getElementById('slideMeta').textContent = [m.date ? `📅 ${formatDateVN(m.date)}` : '', m.location ? `📍 ${m.location}` : ''].filter(Boolean).join('  ·  ');
             document.getElementById('slideStory').textContent = m.story;
@@ -4315,11 +4482,18 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
 
         function scheduleNextSlide() {
             clearTimeout(slideTimer);
-            if (slidePlaying) slideTimer = setTimeout(() => changeSlide(1), SLIDE_SECONDS * 1000);
+            if (slidePlaying) slideTimer = setTimeout(() => changeSlide(1, true), SLIDE_SECONDS * 1000);
         }
 
-        function changeSlide(step) {
+        function changeSlide(step, auto) {
             if (!slideList.length) return;
+            skipSlideCover();
+            // Tự chạy hết thẻ cuối → màn "Hết phim" + pháo hoa, rồi xem lại từ đầu
+            if (auto && step > 0 && slideIndex === slideList.length - 1 && slideList.length > 1) {
+                clearTimeout(slideTimer);
+                showSlideCover('end', () => { slideIndex = 0; renderSlide(); scheduleNextSlide(); });
+                return;
+            }
             slideIndex = (slideIndex + step + slideList.length) % slideList.length;
             renderSlide();
             scheduleNextSlide();
@@ -4327,7 +4501,12 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
 
         function toggleSlidePlay() {
             slidePlaying = !slidePlaying;
-            renderSlide();
+            skipSlideCover();
+            document.getElementById('slidePlayBtn').textContent = slidePlaying ? '⏸' : '▶️';
+            const bar = document.getElementById('slideProgress');
+            if (slidePlaying) renderSlide();
+            else { const w = getComputedStyle(bar).width; bar.style.transition = 'none'; bar.style.width = w; }
+            document.getElementById('slideImg').style.animationPlayState = slidePlaying ? 'running' : 'paused';
             scheduleNextSlide();
         }
 
