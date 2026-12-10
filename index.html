@@ -266,6 +266,8 @@
         .mp-track { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; font-size: 13px; }
         .mp-track:hover { background: rgba(255,255,255,.1); }
         .mp-track.current { background: rgba(255,255,255,.18); font-weight: 700; }
+        .mp-track-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+        #mpTitle .mp-name { font-size: 14px; font-weight: 800; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .mp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; width: 16px; }
         .mp-eq i { display: block; width: 3px; height: 30%; background: #f9a8d4; border-radius: 2px; }
         .playing-now .mp-eq i { animation: eq .9s ease-in-out infinite alternate; }
@@ -1556,7 +1558,7 @@
             <div class="flex items-center gap-3">
                 <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background:linear-gradient(135deg,#f472b6,#8b5cf6)">💿</div>
                 <div class="min-w-0 flex-1">
-                    <div id="mpTitle" class="text-3xl leading-tight">—</div>
+                    <div id="mpTitle" class="flex items-center gap-2 leading-tight">—</div>
                     <div class="flex items-center gap-2 text-xs opacity-75 mt-0.5"><span class="mp-eq"><i></i><i></i><i></i><i></i></span><span id="mpSub">A12 Radio</span></div>
                 </div>
             </div>
@@ -4883,7 +4885,25 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         const MUSIC_EXT = /\.(mp3|m4a|ogg|wav|aac)$/i;
         const SLIDE_DIR = 'trinh-chieu';
         const MUSIC_ICONS = ['🎧', '🌙', '🌊', '🌸', '⭐', '🍀', '🎈', '🌈', '🔥', '☁️', '🍂', '💫', '🎸', '🌻', '🦋', '🍉', '🌧️', '🚲', '📻', '🫧'];
-        const OPENING_TRACK = { src: nhacUrl(OPENING_SONG), title: '❤️‍🩹', vibe: 'opening', start: 9.7, file: OPENING_SONG };   // bài của opening, bỏ đoạn mở đầu MV
+        /* Tên hiển thị + giây bắt đầu (bỏ đoạn mở đầu của MV, vào thẳng nhạc) cho từng file.
+           Giây bắt đầu đo bằng cách phân tích độ to/âm sắc của file. Bài mới chưa có ở đây thì tên tự lấy từ tên file, phát từ đầu. */
+        const SONG_INFO = {
+            'Kituchat_SƠN_TÙNG_M-TP_ĐỪNG_LÀM_TRÁI_TIM_ANH_ĐAU_OFFICIAL_MUSIC_VIDEO_256kbps.mp3': { name: 'Đừng Làm Trái Tim Anh Đau – Sơn Tùng M-TP', start: 9.7 },
+            'Kituchat_Dangrangto_-_thế_giới_của_anh_Prod_DONAL_Lespace_Official_MV_256kbps.mp3': { name: 'Thế Giới Của Anh – Dangrangto', start: 7.5 },
+            'Kituchat_Dangrangto_-_để_dành_cho_em_Visualizer_256kbps.mp3': { name: 'Để Dành Cho Em – Dangrangto', start: 1.2 },
+            'Kituchat_Machiot_ft_Low_G_-_Bế_Em_Qua_Thềm_Official_Music_Video_256kbps.mp3': { name: 'Bế Em Qua Thềm – Machiot ft. Low G', start: 19.3 },
+            'Kituchat_Từng_Ngày_Yêu_Em_buitruonglinh_256kbps.mp3': { name: 'Từng Ngày Yêu Em – buitruonglinh', start: 0 },
+            'Kituchat_YoungPuppy_Dangrangto_-_Wrong_Times_Remake_ft_Gaz_Công_Hoàng_OFFICIAL_LYRICS_VIDEO_256kbps.mp3': { name: 'Wrong Times (Remake) – YoungPuppy, Dangrangto ft. Gaz, Công Hoàng', start: 2.4 },
+            'Kituchat_một_đời_-_14_Casper_Bon_Nghiêm_feat_buitruonglinh_Track_03_-_Album_SỐ_KHÔNG_256kbps.mp3': { name: 'Một Đời – 14 Casper, Bon Nghiêm ft. buitruonglinh', start: 0.9 }
+        };
+        function songInfo(file) {
+            const key = Object.keys(SONG_INFO).find(k => k.normalize('NFC') === file.normalize('NFC'));
+            if (key) return SONG_INFO[key];
+            const name = file.replace(/\.[^.]+$/, '').replace(/^Kituchat_/i, '').replace(/_\d+kbps$/i, '').replace(/_/g, ' ')
+                .replace(/\s(official|visualizer|lyrics?|prod|mv|music video|audio)\b.*$/i, '').replace(/\s-\s/g, ' – ').replace(/\s+/g, ' ').trim();
+            return { name: name || file, start: 0 };
+        }
+        const OPENING_TRACK = { src: nhacUrl(OPENING_SONG), title: '❤️‍🩹', vibe: 'opening', start: 9.7, file: OPENING_SONG, name: songInfo(OPENING_SONG).name };   // bài của opening
         const PLAYLIST = [OPENING_TRACK];
         const SLIDE_TRACKS = [];
         const MUSIC_LIST_KEY = 'a12_music_list';
@@ -4899,7 +4919,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const used = new Set([OPENING_TRACK.title]);
             const byName = (a, b) => a.localeCompare(b, 'vi', { numeric: true });
             const main = [OPENING_TRACK].concat(rootFiles.filter(n => n.normalize('NFC') !== OPENING_SONG.normalize('NFC')).sort(byName)
-                .map(n => ({ src: nhacUrl(n), title: musicIcon(n, used), file: n })));
+                .map(n => { const info = songInfo(n); return { src: nhacUrl(n), title: musicIcon(n, used), file: n, name: info.name, start: info.start }; }));
             const slides = slideFiles.slice().sort(byName).map(n => ({ src: `${SLIDE_DIR}/${nhacUrl(n)}`, title: '🎬', file: n }));
             PLAYLIST.splice(0, PLAYLIST.length, ...main);
             SLIDE_TRACKS.splice(0, SLIDE_TRACKS.length, ...slides);
@@ -5018,9 +5038,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const t = PLAYLIST[music.index];
             const playing = !music.audio.paused;
             document.getElementById('musicFab').classList.toggle('playing', playing);
-            document.getElementById('musicFab').title = playing ? `Đang phát: ${t.title}` : 'Mở máy nghe nhạc';
+            document.getElementById('musicFab').title = playing ? `Đang phát: ${t.title} ${t.name || ''}` : 'Mở máy nghe nhạc';
             document.getElementById('mpNowBox').classList.toggle('playing-now', playing);
-            document.getElementById('mpTitle').textContent = t.title;
+            document.getElementById('mpTitle').innerHTML = `<span class="text-3xl shrink-0">${escapeHtml(t.title)}</span><span class="mp-name">${escapeHtml(t.name || '')}</span>`;
             document.getElementById('mpSub').textContent = `A12 Radio · bài ${music.index + 1}/${PLAYLIST.length}`;
             document.getElementById('mpPlay').textContent = playing ? '⏸' : '▶';
             document.getElementById('mpShuffle').classList.toggle('on', music.shuffle);
@@ -5034,6 +5054,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 <button type="button" class="mp-track ${i === music.index ? 'current' : ''} ${i === music.index && playing ? 'playing-now' : ''}" onclick="loadTrack(${i}, true)">
                     <span class="w-5 text-center opacity-70 text-xs">${i === music.index ? '<span class="mp-eq"><i></i><i></i><i></i><i></i></span>' : i + 1}</span>
                     <span class="text-xl leading-none">${escapeHtml(tr.title)}</span>
+                    <span class="mp-track-name">${escapeHtml(tr.name || '')}</span>
                 </button>`).join('');
             updateMusicTime();
         }
@@ -5046,7 +5067,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         function updateMediaSession() {
             if (!('mediaSession' in navigator)) return;
             try {
-                navigator.mediaSession.metadata = new MediaMetadata({ title: PLAYLIST[music.index].title, artist: 'A12 Radio', album: 'Sổ Kỷ Niệm A12',
+                navigator.mediaSession.metadata = new MediaMetadata({ title: `${PLAYLIST[music.index].title} ${PLAYLIST[music.index].name || ''}`.trim(), artist: 'A12 Radio', album: 'Sổ Kỷ Niệm A12',
                     artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
             } catch (e) { /* bỏ qua */ }
         }
