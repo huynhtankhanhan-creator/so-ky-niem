@@ -1165,6 +1165,7 @@
                 <div class="text-sm font-semibold mb-2">Màu giấy note</div>
                 <div id="wishColors" class="flex gap-2"></div>
             </div>
+            <p id="wishStatus" class="hidden text-sm font-semibold rounded-xl px-3 py-2"></p>
             <button type="submit" id="wishSendBtn" class="w-full py-3 rounded-2xl text-white font-bold disabled:opacity-50" style="background: linear-gradient(135deg, #ec4899, #f97316);">Dán lên cây 📌</button>
         </form>
     </div>
@@ -1304,7 +1305,7 @@
         </div>
     </div>
 
-    <div id="toastNotification" class="fixed bottom-20 left-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toastNotification" class="fixed bottom-20 left-5 z-[90] transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
         <div class="px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 border border-white/10">
             <span id="toastIcon">✅</span>
             <span id="toastMessage">Đã lưu thay đổi!</span>
@@ -5302,7 +5303,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 wishes = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .filter(w => typeof w.text === 'string' && typeof w.to === 'string')
                     .sort((a, b) => (b.at || 0) - (a.at || 0));            // mới nhất ở giữa tán
-                if (viewMode === 'wish') renderMemories();
+                if (viewMode === 'wish' || viewMode === 'tree') renderMemories();
             }, err => console.warn('Lỗi đọc lời chúc:', err));
         }
 
@@ -5326,6 +5327,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             document.getElementById('wishText').value = '';
             document.getElementById('wishCount').textContent = '0/300';
             renderWishColors();
+            setWishStatus('');
+            document.getElementById('wishSendBtn').disabled = false;
+            document.getElementById('wishSendBtn').textContent = 'Dán lên cây 📌';
             document.getElementById('wishWriteModal').classList.replace('hidden', 'flex');
             setTimeout(() => document.getElementById('wishText').focus(), 50);
         }
@@ -5334,25 +5338,49 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             document.getElementById('wishColors').innerHTML = WISH_COLORS.map(c =>
                 `<button type="button" class="wish-swatch ${c === wishColor ? 'on' : ''}" style="background:${c}" onclick="wishColor='${c}';renderWishColors()" aria-label="Màu ${c}"></button>`).join('');
         }
+        // Báo lỗi/thông báo ngay trong khung viết (để không bị lớp nền tối che mất)
+        function setWishStatus(msg, ok) {
+            const el = document.getElementById('wishStatus');
+            if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+            el.textContent = msg;
+            el.style.background = ok ? 'rgba(34,197,94,.15)' : 'rgba(244,63,94,.15)';
+            el.style.color = ok ? '#16a34a' : '#e11d48';
+            el.classList.remove('hidden');
+        }
+        let wishSending = false;
         async function submitWish(e) {
             e.preventDefault();
-            const to = document.getElementById('wishTo').value;
+            if (wishSending) return;
+            const to = document.getElementById('wishTo').value || WISH_ALL;
             const text = document.getElementById('wishText').value.trim().slice(0, 300);
-            if (!text) { showToast('Viết vài chữ đã nhé ✍️', '💌'); return; }
+            if (!text) { setWishStatus('Viết vài chữ đã nhé ✍️'); return; }
+            if (!navigator.onLine) { setWishStatus('📶 Điện thoại đang mất mạng. Bật wifi/4G rồi bấm gửi lại nhé.'); return; }
             let last = 0;
             try { last = +localStorage.getItem('a12_wish_last') || 0; } catch (err) { /* bỏ qua */ }
-            if (Date.now() - last < 15000) { showToast('Chờ vài giây rồi gửi tiếp nhé.', '⏳'); return; }
+            const wait = Math.ceil((10000 - (Date.now() - last)) / 1000);
+            if (wait > 0 && wait <= 10) { setWishStatus(`⏳ Bạn vừa gửi xong, chờ ${wait} giây rồi gửi tiếp nhé.`); return; }
             const btn = document.getElementById('wishSendBtn');
-            btn.disabled = true;
+            wishSending = true; btn.disabled = true; btn.textContent = 'Đang dán… ⏳';
+            setWishStatus('');
+            const data = { to, text, color: WISH_COLORS.includes(wishColor) ? wishColor : WISH_COLORS[0], at: Date.now() };
+            const slow = setTimeout(() => setWishStatus('📶 Mạng hơi chậm, đang gửi… đừng tắt trang nhé.', true), 6000);
             try {
-                await fb.addDoc(fb.collection(fb.db, 'wishes'), { to, text, color: WISH_COLORS.includes(wishColor) ? wishColor : WISH_COLORS[0], at: Date.now() });
+                await fb.addDoc(fb.collection(fb.db, 'wishes'), data);
                 try { localStorage.setItem('a12_wish_last', String(Date.now())); } catch (err) { /* bỏ qua */ }
                 closeWishWrite();
+                if (viewMode !== 'wish') setViewMode('wish');
                 showToast('Đã dán lời chúc lên cây! 📌', '💌');
             } catch (err) {
-                showToast('Chưa gửi được, thử lại sau nhé.', '⚠️');
+                console.warn('Gửi lời chúc lỗi:', err);
+                const code = err && err.code ? err.code : '';
+                setWishStatus(code === 'permission-denied'
+                    ? '⚠️ Máy chủ chưa nhận lời chúc (bị chặn quyền). Báo chủ sổ kiểm tra nhé.'
+                    : code === 'unavailable' || code === 'deadline-exceeded'
+                        ? '📶 Không kết nối được máy chủ. Kiểm tra mạng rồi bấm gửi lại nhé.'
+                        : `⚠️ Chưa gửi được (${code || 'lỗi lạ'}). Bấm gửi lại nhé.`);
             } finally {
-                btn.disabled = false;
+                clearTimeout(slow);
+                wishSending = false; btn.disabled = false; btn.textContent = 'Dán lên cây 📌';
             }
         }
 
