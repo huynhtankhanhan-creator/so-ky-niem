@@ -145,6 +145,8 @@
         .tree-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
                      font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; padding: 0 7px;
                      border-radius: 9999px; background: rgba(255,255,255,.9); color: #14532d; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+        .tree-narrow .tree-name { font-size: 9px; padding: 0 5px; margin-top: 2px; }
+        .tree-narrow .tree-leaf-in { border-width: 2px; }
         .tree-like { position: absolute; top: -7px; right: -9px; font-size: 10px; font-weight: 700; line-height: 1.6;
                      padding: 0 5px; border-radius: 9999px; background: #f43f5e; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
         @keyframes leafPop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
@@ -3990,7 +3992,22 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         }
 
         // Xếp lá theo lưới tổ ong bên trong tán hình bầu dục → không lá nào đè lên lá nào
-        function treeCells(a, b, d, dy) {
+        // Hình dáng tán: trả về "độ xa" chuẩn hóa (≤ 1 là nằm trong tán)
+        //  - round: hình bầu dục (máy tính)
+        //  - cloud: tán mây nhiều chùm như cây hoạt hình (điện thoại)
+        //  - cone : cây thông hình nón (Noel)
+        const TREE_LOBES = [[0, -0.55, 0.5], [-0.5, -0.12, 0.52], [0.5, -0.12, 0.52], [0, 0.05, 0.62], [-0.42, 0.5, 0.5], [0.42, 0.5, 0.5]];
+        function shapeLevel(shape, nx, ny) {
+            if (shape === 'cone') {
+                const half = (ny + 1) / 2;                        // đỉnh nhọn ở trên, rộng dần xuống dưới
+                return Math.max(Math.abs(ny), half > 0.02 ? Math.abs(nx) / half : 9);
+            }
+            if (shape === 'cloud') {
+                return Math.min(...TREE_LOBES.map(([lx, ly, r]) => Math.hypot(nx - lx, ny - ly) / r));
+            }
+            return nx * nx + ny * ny;
+        }
+        function treeCells(a, b, d, dy, shape = 'round') {
             const cells = [];
             const rows = Math.floor(b / dy);
             for (let r = -rows; r <= rows; r++) {
@@ -3999,7 +4016,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 const k = Math.ceil(a / d) + 1;
                 for (let c = -k; c <= k; c++) {
                     const x = off + c * d;
-                    const e = (x / a) ** 2 + (y / b) ** 2;
+                    const e = shapeLevel(shape, x / a, y / b);
                     if (e <= 1) cells.push({ x, y, e });
                 }
             }
@@ -4110,36 +4127,39 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             box.style.position = 'relative';
             box.style.overflow = 'hidden';
             box.style.borderRadius = '28px';
+            box.classList.toggle('tree-narrow', box.clientWidth < 560);
             const W = Math.max(300, box.clientWidth || 360);
             treeLastWidth = W;
             const S = SEASONS[effectiveSeason()] || SEASONS.xuan;
             const n = list.length;
-            const s = W < 480 ? 50 : W < 900 ? 64 : 76;           // cỡ lá
+            const narrowTree = W < 560;
+            const shape = !narrowTree && S.deco === 'noel' ? 'cone' : 'round';
+            const s = W < 480 ? 42 : W < 900 ? 60 : 76;           // cỡ lá (điện thoại nhỏ hơn để cây gọn)
             const d = s * 1.24;                                    // khoảng cách ngang giữa 2 lá
-            const dy = Math.max(d * 0.87, s + 16);                 // khoảng cách dọc (chừa chỗ ghi tên)
-            const ratio = 0.72;
+            const dy = Math.max(d * 0.87, s + (narrowTree ? 13 : 16)); // khoảng cách dọc (chừa chỗ ghi tên)
+            const ratio = shape === 'cone' ? 1.25 : narrowTree ? 1.0 : (S.deco === 'tet' ? 0.62 : 0.72);
             const aMax = Math.max(d, W / 2 - s / 2 - 10);
             let a, b;
-            if (treeCells(aMax, aMax * ratio, d, dy).length >= n) {
+            if (treeCells(aMax, aMax * ratio, d, dy, shape).length >= n) {
                 let lo = d * 0.6, hi = aMax;                       // ít thẻ → cây nhỏ, tròn trịa
                 for (let k = 0; k < 24; k++) {
                     const mid = (lo + hi) / 2;
-                    if (treeCells(mid, mid * ratio, d, dy).length >= n) hi = mid; else lo = mid;
+                    if (treeCells(mid, mid * ratio, d, dy, shape).length >= n) hi = mid; else lo = mid;
                 }
                 a = hi; b = hi * ratio;
             } else {
                 a = aMax; b = aMax * ratio;                        // nhiều thẻ → cây cao lên
-                while (treeCells(a, b, d, dy).length < n) b += dy / 2;
+                while (treeCells(a, b, d, dy, shape).length < n) b += dy / 2;
             }
-            const cells = treeCells(a, b, d, dy).sort((p, q) => p.e - q.e || p.y - q.y || p.x - q.x).slice(0, n);
+            const cells = treeCells(a, b, d, dy, shape).sort((p, q) => p.e - q.e || p.y - q.y || p.x - q.x).slice(0, n);
             const minY = Math.min(...cells.map(c => c.y)), maxY = Math.max(...cells.map(c => c.y));
             const minX = Math.min(...cells.map(c => c.x)), maxX = Math.max(...cells.map(c => c.x));
             const cx = W / 2;
             const topPad = 44;                                     // chỗ cho thanh chọn mùa + chim bay
             const cy = topPad - minY + s / 2 + s * 0.9 + 8;
             const canopyBottom = cy + maxY + s / 2;
-            const teacherH = Math.max(150, Math.min(210, s * 2.7));
-            const trunkH = Math.max(teacherH - 10, s * 2.6);
+            const teacherH = narrowTree ? 128 : Math.max(150, Math.min(210, s * 2.7));
+            const trunkH = narrowTree ? teacherH + 18 : Math.max(teacherH - 10, s * 2.6);
             const groundY = canopyBottom + trunkH;
             const H = groundY + 52;                                // chỗ cho tên cô giáo
             const tw = s * 1.1;
@@ -4149,11 +4169,24 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const halfW = Math.max((maxX - minX) / 2, s);
             const halfH = Math.max((maxY - minY) / 2, s / 2);
             const midY = cy + (minY + maxY) / 2;
-            const blobs = (r, dyOff) => pts.map(p => `<circle cx="${fx(p.x)}" cy="${fx(p.y + dyOff)}" r="${fx(r)}"/>`).join('')
-                + `<ellipse cx="${fx(cx)}" cy="${fx(midY + dyOff)}" rx="${fx(halfW + r * 0.3)}" ry="${fx(halfH + r * 0.3)}"/>`;
+            // Nền tán: một đường viền trơn bao quanh tất cả lá (không còn các vòng tròn lồi ra)
+            const canopyPath = (r, dyOff) => {
+                if (shape === 'cone') {
+                    const pad = r * 0.4;
+                    const ax = cx, ay = cy - b - pad * 1.6 + dyOff, by2 = cy + b + pad + dyOff;
+                    return `M${fx(ax)} ${fx(ay)} Q${fx(cx + a * 0.55)} ${fx((ay + by2) / 2)} ${fx(cx + a + pad)} ${fx(by2)} Q${fx(cx)} ${fx(by2 + pad)} ${fx(cx - a - pad)} ${fx(by2)} Q${fx(cx - a * 0.55)} ${fx((ay + by2) / 2)} ${fx(ax)} ${fx(ay)} Z`;
+                }
+                // Tán hình bầu dục mềm bao trọn mọi lá (không còn các vòng tròn lồi ra)
+                const ex = cx, ey = cy + (minY + maxY) / 2;
+                let rx = Math.max(halfW, s), ry = Math.max(halfH, s * 0.8), k = 0;
+                pts.forEach(p => { k = Math.max(k, Math.hypot((p.x - ex) / rx, (p.y - ey) / ry)); });
+                rx = Math.min(rx * k + r, W / 2 - 4); ry = ry * k + r;
+                return `M${fx(ex - rx)} ${fx(ey + dyOff)} A${fx(rx)} ${fx(ry)} 0 1 0 ${fx(ex + rx)} ${fx(ey + dyOff)} A${fx(rx)} ${fx(ry)} 0 1 0 ${fx(ex - rx)} ${fx(ey + dyOff)} Z`;
+            };
+            const blobs = (r, dyOff) => `<path d="${canopyPath(r, dyOff)}"/>`;
             // Trang trí trên tán theo mùa / lễ (vẽ ở khe giữa các lá)
             const around = (p, i, k) => {
-                const ang = seeded(i * 7 + k * 13 + 3) * Math.PI * 2, rr = s * (0.6 + seeded(i * 7 + k * 13 + 5) * 0.3);
+                const ang = seeded(i * 7 + k * 13 + 3) * Math.PI * 2, rr = s * (0.56 + seeded(i * 7 + k * 13 + 5) * 0.2);
                 return [p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr];
             };
             const flower = (x, y, r, petal, center) => [0, 1, 2, 3, 4].map(q => {
@@ -4176,7 +4209,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 dots = pts.map((p, i) => { const [x, y] = around(p, i, 0); return `<circle cx="${fx(x)}" cy="${fx(y)}" r="${fx(s * 0.08)}" fill="${S.dots}"/>`; }).join('');
             }
             const by = canopyBottom - s * 0.6;
-            const boughs = [[-0.75, 0.1], [0.75, -0.05], [-0.4, -0.6], [0.35, -0.7], [0, -0.35]].map(([dx, dyy]) => {
+            const boughs = (shape === 'cone' ? [[0, -0.55]] : [[-0.75, 0.1], [0.75, -0.05], [-0.4, -0.6], [0.35, -0.7], [0, -0.35]]).map(([dx, dyy]) => {
                 const ex = cx + halfW * dx, ey = midY + halfH * dyy;
                 return `<path d="M${fx(cx)} ${fx(by)} C${fx(cx)} ${fx((by + ey) / 2)} ${fx(ex)} ${fx(by - (by - ey) * 0.35)} ${fx(ex)} ${fx(ey)}"/>`;
             }).join('');
@@ -4214,7 +4247,8 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 const bulbColors = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#f472b6'];
                 [0.22, 0.5, 0.78].forEach((f2, li) => {
                     const y0 = topY + (canopyBottom - topY) * f2, sag = s * 0.6;
-                    const x0 = cx - halfW * (0.55 + f2 * 0.4), x1 = cx + halfW * (0.55 + f2 * 0.4);
+                    const spread = shape === 'cone' ? 0.15 + f2 * 0.8 : 0.55 + f2 * 0.4;
+                    const x0 = cx - halfW * spread, x1 = cx + halfW * spread;
                     extraBack += `<path d="M${fx(x0)} ${fx(y0)} Q${fx(cx)} ${fx(y0 + sag * 2)} ${fx(x1)} ${fx(y0)}" stroke="#facc15" stroke-width="1.5" fill="none" opacity="0.8"/>`;
                     for (let q = 0; q <= 14; q++) {
                         const t = q / 14, bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, byy = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (y0 + sag * 2) + t * t * y0;
@@ -4255,7 +4289,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                     <g opacity="0.95">${dots}</g>
                     ${extraFront}
                     ${pot}
-                    <text x="${fx(cx)}" y="${fx(canopyBottom + trunkH * (S.deco === 'tet' ? 0.35 : 0.5))}" text-anchor="middle" dominant-baseline="middle"
+                    <text x="${fx(cx)}" y="${fx((canopyBottom + s * 0.9 + (S.deco === 'tet' ? groundY - s * 1.25 : groundY)) / 2)}" text-anchor="middle" dominant-baseline="middle"
                           font-size="${fx(Math.max(18, s * 0.42))}" font-weight="800" fill="#fff7ed" style="letter-spacing:1px">A12</text>
                 </svg>`;
 
