@@ -464,7 +464,7 @@
            Không tìm thấy file thì phát tạm bài nhac-02.mp3. INTRO_MUSIC_START: phát từ giây thứ mấy (vd 60 = vào thẳng điệp khúc). */
         const INTRO_MUSIC = encodeURIComponent('Kituchat_SƠN_TÙNG_M-TP_ĐỪNG_LÀM_TRÁI_TIM_ANH_ĐAU_OFFICIAL_MUSIC_VIDEO_256kbps.mp3'.normalize('NFC'));
         const INTRO_MUSIC_FALLBACK = 'nhac-02.mp3';
-        const INTRO_MUSIC_START = 0;
+        const INTRO_MUSIC_START = 9.7;   // bỏ đoạn mở đầu của MV, vào thẳng nhạc dạo
         const INTRO_MUSIC_VOLUME = 0.7;
         let introAudio = null, introMuted = false, introFadeTimer = null;
         try { introMuted = localStorage.getItem('a12_intro_mute') === '1'; } catch (err) { /* bỏ qua */ }
@@ -493,11 +493,12 @@
             introAudio.preload = 'auto';
             introAudio.volume = 0;
             let triedFallback = false;
-            introAudio.addEventListener('error', () => {
-                if (triedFallback) return;
+            const me = introAudio;
+            me.addEventListener('error', () => {
+                if (triedFallback || introAudio !== me) return;
                 triedFallback = true;
-                introAudio.src = INTRO_MUSIC_FALLBACK;
-                if (introAudio.dataset.want === '1') playIntroMusic();
+                me.src = INTRO_MUSIC_FALLBACK;
+                if (me.dataset.want === '1') playIntroMusic();
             });
             introAudio.addEventListener('loadedmetadata', () => {
                 if (INTRO_MUSIC_START > 0 && INTRO_MUSIC_START < (introAudio.duration || 0)) introAudio.currentTime = INTRO_MUSIC_START;
@@ -596,7 +597,11 @@
             document.removeEventListener('keydown', introKeys);
             if (introAudio) {
                 const a = introAudio;
-                introFade(0, 1400, () => { a.pause(); a.removeAttribute('src'); a.load(); });
+                clearInterval(introFadeTimer);
+                // Đang phát bài của opening → chuyển nguyên bài sang máy nghe nhạc của sổ, nhạc chạy tiếp không ngắt.
+                const handed = !a.paused && !introMuted && typeof musicAdoptIntro === 'function' && musicAdoptIntro(a);
+                if (!handed) introFade(0, 1400, () => { a.pause(); a.removeAttribute('src'); a.load(); });
+                introAudio = null;
             }
             if (celebrate) introConfetti();
             setTimeout(() => {
@@ -4869,7 +4874,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
          */
         // Tên file có dấu và khoảng trắng → mã hóa để trình duyệt tải đúng
         function nhacUrl(name) { return encodeURIComponent(name.normalize('NFC')); }
+        const OPENING_SONG = 'Kituchat_SƠN_TÙNG_M-TP_ĐỪNG_LÀM_TRÁI_TIM_ANH_ĐAU_OFFICIAL_MUSIC_VIDEO_256kbps.mp3';
         const PLAYLIST = [
+            { src: nhacUrl(OPENING_SONG), title: '❤️‍🩹', vibe: 'opening', start: 9.7 },   // bài của opening, bỏ đoạn mở đầu MV
             { src: nhacUrl('nhac-01.mp3'), title: '🌧️', vibe: 'chill' },
             { src: nhacUrl('nhac-02.mp3'), title: '🏫', vibe: 'chill' },
             { src: nhacUrl('nhac-04.mp3'), title: '🚉', vibe: 'deep' },
@@ -4897,10 +4904,35 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         function loadTrack(i, autoplay) {
             music.index = (i + PLAYLIST.length) % PLAYLIST.length;
             music.audio.src = PLAYLIST[music.index].src;
+            seekTrackStart();
             saveMusicPrefs();
             renderMusicPanel();
             updateMediaSession();
             if (autoplay) musicPlay();
+        }
+        function trackStart() { return PLAYLIST[music.index].start || 0; }
+        // Bài có "start" (vd bài opening) thì phát từ giây đó, bỏ đoạn đầu.
+        function seekTrackStart() {
+            const st = trackStart();
+            if (!st) return;
+            music.audio.addEventListener('loadedmetadata', () => { if (music.audio.currentTime < st) music.audio.currentTime = st; }, { once: true });
+        }
+        // Nhận bài đang phát từ opening, giữ nguyên chỗ đang hát.
+        function musicAdoptIntro(a) {
+            const i = PLAYLIST.findIndex(tr => a.currentSrc && decodeURIComponent(a.currentSrc).endsWith(decodeURIComponent(tr.src)));
+            if (i < 0) return false;
+            const old = music.audio;
+            old.pause();
+            a.loop = false;
+            music.index = i;
+            music.audio = a;
+            bindMusicAudio(a);
+            a.muted = music.muted;
+            const target = music.volume, from = a.volume, steps = 20;
+            let k = 0;
+            const tm = setInterval(() => { k++; a.volume = Math.min(1, Math.max(0, from + (target - from) * k / steps)); if (k >= steps) clearInterval(tm); }, 50);
+            saveMusicPrefs(); renderMusicPanel(); updateMediaSession();
+            return true;
         }
         function musicPlay() {
             if (!music.audio.src) loadTrack(music.index, false);
@@ -4908,7 +4940,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         }
         function musicToggle() { music.audio.paused ? musicPlay() : music.audio.pause(); }
         function musicNext(auto) {
-            if (music.repeat === 'one' && auto) { music.audio.currentTime = 0; musicPlay(); return; }
+            if (music.repeat === 'one' && auto) { music.audio.currentTime = trackStart(); musicPlay(); return; }
             music.history.push(music.index);
             let next;
             if (music.shuffle && PLAYLIST.length > 1) {
@@ -4920,7 +4952,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             loadTrack(next, true);
         }
         function musicPrev() {
-            if (music.audio.currentTime > 3) { music.audio.currentTime = 0; return; } // đang nghe >3s thì về đầu bài
+            if (music.audio.currentTime > trackStart() + 3) { music.audio.currentTime = trackStart(); return; } // đang nghe >3s thì về đầu bài
             const prev = music.shuffle && music.history.length ? music.history.pop() : music.index - 1;
             loadTrack(prev, true);
         }
@@ -4975,6 +5007,15 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             } catch (e) { /* bỏ qua */ }
         }
 
+        function bindMusicAudio(a) {
+            if (a.dataset.bound) return;
+            a.dataset.bound = '1';
+            ['play', 'pause'].forEach(ev => a.addEventListener(ev, () => { if (music.audio === a) renderMusicPanel(); }));
+            a.addEventListener('timeupdate', () => { if (music.audio === a) updateMusicTime(); });
+            a.addEventListener('loadedmetadata', () => { if (music.audio === a) updateMusicTime(); });
+            a.addEventListener('ended', () => { if (music.audio === a) musicNext(true); });
+            a.addEventListener('error', () => { if (music.audio === a && a.src) showToast('Không tải được bài này, chuyển bài khác.', '⚠️'); });
+        }
         (function initMusicPlayer() {
             try {
                 const p = JSON.parse(localStorage.getItem(MUSIC_KEY) || '{}');
@@ -4984,14 +5025,14 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 if (typeof p.volume === 'number') music.volume = Math.min(1, Math.max(0, p.volume));
                 if (typeof p.muted === 'boolean') music.muted = p.muted;
             } catch (e) { /* bỏ qua */ }
-            const a = music.audio;
-            a.volume = music.volume; a.muted = music.muted;
-            a.src = PLAYLIST[music.index].src;
-            ['play', 'pause'].forEach(ev => a.addEventListener(ev, renderMusicPanel));
-            a.addEventListener('timeupdate', updateMusicTime);
-            a.addEventListener('loadedmetadata', updateMusicTime);
-            a.addEventListener('ended', () => musicNext(true));
-            a.addEventListener('error', () => { if (a.src) showToast('Không tải được bài này, chuyển bài khác.', '⚠️'); });
+            const a0 = music.audio;
+            a0.volume = music.volume; a0.muted = music.muted;
+            a0.src = PLAYLIST[music.index].src;
+            seekTrackStart();
+            bindMusicAudio(a0);
+            const a = { get currentTime() { return music.audio.currentTime; }, set currentTime(v) { music.audio.currentTime = v; },
+                        get duration() { return music.audio.duration; }, set volume(v) { music.audio.volume = v; }, set muted(v) { music.audio.muted = v; },
+                        pause() { music.audio.pause(); } };   // luôn trỏ tới bài đang phát (kể cả bài nhận từ opening)
             const seek = document.getElementById('mpSeek');
             seek.addEventListener('input', () => { music.seeking = true; document.getElementById('mpCur').textContent = fmtTime((seek.value / 1000) * (a.duration || 0)); });
             seek.addEventListener('change', () => { if (a.duration) a.currentTime = (seek.value / 1000) * a.duration; music.seeking = false; });
