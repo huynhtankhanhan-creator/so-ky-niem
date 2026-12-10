@@ -145,6 +145,26 @@
         .tree-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
                      font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; padding: 0 7px;
                      border-radius: 9999px; background: rgba(255,255,255,.9); color: #14532d; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+        /* Cây lời chúc: lá là tờ giấy note */
+        .wish-note { position: absolute; z-index: 2; border: 0; padding: 7px 6px 5px; border-radius: 3px; cursor: pointer; text-align: left;
+                     display: flex; flex-direction: column; gap: 2px; overflow: hidden; color: #3f2a12;
+                     box-shadow: 0 4px 10px rgba(0,0,0,.28); transform: rotate(var(--rot)); transition: transform .2s, box-shadow .2s;
+                     animation: notePop .5s ease backwards; }
+        .wish-note::before { content: ''; position: absolute; top: -4px; left: 50%; width: 44%; height: 10px; transform: translateX(-50%) rotate(-4deg);
+                             background: rgba(255,255,255,.55); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+        .wish-note:hover, .wish-note:focus-visible { transform: rotate(0deg) scale(1.2); z-index: 7; box-shadow: 0 10px 22px rgba(0,0,0,.35); outline: none; }
+        .wish-to { font-size: 9.5px; font-weight: 800; color: #be185d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .wish-text { font-size: 9.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; word-break: break-word; }
+        .tree-narrow .wish-to, .tree-narrow .wish-text { font-size: 7.5px; }
+        .tree-narrow .wish-text { -webkit-line-clamp: 3; }
+        @keyframes notePop { from { opacity: 0; translate: 0 -10px; } to { opacity: 1; translate: 0 0; } }
+        .wish-add { position: absolute; z-index: 9; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 9999px; border: 0; cursor: pointer;
+                    font-size: 14px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #ec4899, #f97316); box-shadow: 0 8px 20px rgba(236,72,153,.45); white-space: nowrap; }
+        .wish-add:hover { filter: brightness(1.08); }
+        .wish-empty { position: absolute; z-index: 8; left: 50%; transform: translateX(-50%); width: min(300px, 86%); text-align: center; padding: 12px 14px;
+                      border-radius: 18px; background: rgba(255,255,255,.88); color: #831843; font-size: 13px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+        .wish-swatch { width: 30px; height: 30px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+        .wish-swatch.on { border-color: #1f2937; transform: scale(1.1); }
         .crown-silver { filter: grayscale(1) brightness(1.45) contrast(1.1); display: inline-block; }
         .tree-leaf.has-role { z-index: 5; }
         .tree-role { position: absolute; top: -11px; left: -10px; z-index: 2; font-size: 19px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
@@ -456,6 +476,7 @@
             <div class="flex items-center gap-2">
                 <div class="flex shrink-0 rounded-2xl border bg-theme-card overflow-hidden text-xs sm:text-sm font-medium" role="group" aria-label="Kiểu xem">
                     <button type="button" data-view="tree" onclick="setViewMode('tree')" class="px-3 py-2.5 transition" title="Xem dạng cây">🌳 Cây</button>
+                    <button type="button" data-view="wish" onclick="setViewMode('wish')" class="px-3 py-2.5 transition" title="Cây lời chúc ẩn danh">💌 Lời chúc</button>
                     <button type="button" data-view="grid" onclick="setViewMode('grid')" class="px-3 py-2.5 transition" title="Xem dạng lưới thẻ">▦ Lưới</button>
                 </div>
                 <label for="sortSelect" class="hidden sm:inline text-xs font-medium text-theme-secondary whitespace-nowrap">Sắp xếp:</label>
@@ -1094,6 +1115,48 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" id="bgWalkToggle" class="w-4 h-4"> <span>🚶 Các bạn trong lớp đi dạo (bấm vào bạn nào để mở kỷ niệm)</span>
                 </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- CÂY LỜI CHÚC: VIẾT & ĐỌC                                                -->
+    <!-- ===================================================================== -->
+    <div id="wishWriteModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onclick="if(event.target===this) closeWishWrite()">
+        <form onsubmit="submitWish(event)" class="bg-theme-card border rounded-3xl w-full max-w-md p-6 shadow-2xl animate-fade-up max-h-[90vh] overflow-y-auto space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="heading-font text-xl font-bold">💌 Viết lời chúc</h2>
+                <button type="button" onclick="closeWishWrite()" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10">✕</button>
+            </div>
+            <p class="text-xs text-theme-secondary">🤫 Hoàn toàn ẩn danh: sổ <b>không lưu tên</b> người gửi. Ai cũng đọc được lời chúc trên cây.</p>
+            <label class="block text-sm font-semibold">Gửi tới
+                <select id="wishTo" class="mt-1 w-full px-3 py-2.5 rounded-xl border bg-transparent text-sm" style="border-color: var(--border-color);"></select>
+            </label>
+            <label class="block text-sm font-semibold">Điều bạn muốn nói
+                <textarea id="wishText" maxlength="300" rows="4" placeholder="Cảm ơn vì đã luôn..." class="mt-1 w-full px-3 py-2.5 rounded-xl border bg-transparent text-sm story-font" style="border-color: var(--border-color);" oninput="document.getElementById('wishCount').textContent = this.value.length + '/300'"></textarea>
+                <span id="wishCount" class="block text-right text-[11px] text-theme-secondary">0/300</span>
+            </label>
+            <div>
+                <div class="text-sm font-semibold mb-2">Màu giấy note</div>
+                <div id="wishColors" class="flex gap-2"></div>
+            </div>
+            <button type="submit" id="wishSendBtn" class="w-full py-3 rounded-2xl text-white font-bold disabled:opacity-50" style="background: linear-gradient(135deg, #ec4899, #f97316);">Dán lên cây 📌</button>
+        </form>
+    </div>
+
+    <div id="wishReadModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onclick="if(event.target===this) closeWishRead()">
+        <div class="w-full max-w-sm animate-fade-up">
+            <div id="wishReadCard" class="relative p-6 pt-8 rounded-md shadow-2xl story-font" style="color:#3f2a12; transform: rotate(-1.5deg);">
+                <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-24 h-6 rotate-[-3deg]" style="background: rgba(255,255,255,.6);"></div>
+                <div id="wishReadTo" class="text-sm font-extrabold" style="color:#be185d;"></div>
+                <div id="wishReadText" class="mt-3 text-lg leading-relaxed whitespace-pre-line break-words"></div>
+                <div class="mt-5 flex items-center justify-between text-xs opacity-70">
+                    <span>— một người bạn ẩn danh 💌</span><span id="wishReadTime"></span>
+                </div>
+            </div>
+            <div class="flex justify-center gap-2 mt-4">
+                <button onclick="closeWishRead()" class="px-5 py-2 rounded-xl bg-white/90 text-slate-800 text-sm font-semibold">Đóng</button>
+                <button id="wishDeleteBtn" onclick="deleteWish()" class="hidden px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold" title="Chỉ chủ sổ: gỡ lời chúc không phù hợp">🗑️ Gỡ</button>
             </div>
         </div>
     </div>
@@ -1816,6 +1879,15 @@
             const tree = document.getElementById('memoriesTree');
             updateViewToggle();
 
+            if (viewMode === 'wish') {             // Cây lời chúc: không phụ thuộc số thẻ kỷ niệm
+                emptyState.classList.add('hidden');
+                grid.innerHTML = '';
+                grid.classList.add('hidden');
+                tree.classList.remove('hidden');
+                renderTree(getVisibleWishes(), { wish: true });
+                return;
+            }
+
             if (filtered.length === 0) {
                 grid.innerHTML = '';
                 tree.innerHTML = '';
@@ -2241,6 +2313,8 @@
                 closeHistoryModal();
                 closeBgModal();
                 closeGenderModal();
+                closeWishWrite();
+                closeWishRead();
                 closeMemoryModal();
                 closeHeaderEditModal();
                 closeThemeDrawer();
@@ -3080,6 +3154,7 @@ ${buildDataContextForAI()}`;
             }, err => console.warn('Lỗi đọc cài đặt:', err));
 
             startSocialListeners();
+            startWishListener();
 
             fb.onSnapshot(fb.doc(fb.db, 'book', 'roster'), snap => {
                 const d = snap.exists() ? (snap.data() || {}) : {};
@@ -3996,11 +4071,11 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
          * =====================================================================
          */
         const VIEW_KEY = 'a12_view_mode';
-        let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'tree'; } catch (e) { return 'tree'; } })();
+        let viewMode = (() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'grid' || v === 'wish' ? v : 'tree'; } catch (e) { return 'tree'; } })();
         let treeLastWidth = 0;
 
         function setViewMode(mode) {
-            viewMode = mode === 'grid' ? 'grid' : 'tree';
+            viewMode = mode === 'grid' || mode === 'wish' ? mode : 'tree';
             try { localStorage.setItem(VIEW_KEY, viewMode); } catch (e) { /* bỏ qua */ }
             renderMemories();
         }
@@ -4155,7 +4230,8 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         // Số ngẫu nhiên "cố định" theo chỉ số → mỗi lần vẽ lại, lá rơi/chim vẫn ở chỗ cũ
         function seeded(i) { const x = Math.sin(i * 9301 + 49297) * 233280; return x - Math.floor(x); }
 
-        function renderTree(list) {
+        function renderTree(list, opts = {}) {
+            const wish = !!opts.wish;
             const box = document.getElementById('memoriesTree');
             box.style.position = 'relative';
             box.style.overflow = 'hidden';
@@ -4164,12 +4240,13 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             const W = Math.max(300, box.clientWidth || 360);
             treeLastWidth = W;
             const S = SEASONS[effectiveSeason()] || SEASONS.xuan;
-            const n = list.length;
+            const n = wish ? Math.max(list.length, 14) : list.length;   // cây lời chúc: luôn có chỗ cho lá mới
             const narrowTree = W < 560;
             const shape = S.deco === 'noel' ? 'cone' : 'oak';
-            const s = W < 480 ? (shape === 'oak' ? 36 : 40) : W < 900 ? 60 : 76;           // cỡ lá (điện thoại nhỏ hơn để cây gọn)
+            const s = wish ? (W < 480 ? 46 : W < 900 ? 66 : 80)
+                : W < 480 ? (shape === 'oak' ? 36 : 40) : W < 900 ? 60 : 76;           // cỡ lá (điện thoại nhỏ hơn để cây gọn)
             const d = s * (narrowTree ? 1.18 : 1.24);              // khoảng cách ngang giữa 2 lá
-            const dy = Math.max(d * 0.87, s + (narrowTree ? 11 : 16)); // khoảng cách dọc (chừa chỗ ghi tên)
+            const dy = wish ? d * 0.92 : Math.max(d * 0.87, s + (narrowTree ? 11 : 16)); // khoảng cách dọc (chừa chỗ ghi tên)
             const ratio = shape === 'cone' ? 1.3 : narrowTree ? 0.95 : (S.deco === 'tet' ? 0.62 : 0.7);
             const aMax = Math.max(d, W / 2 - s * (shape === 'oak' ? 1.05 : 0.5) - 10);
             let a, b;
@@ -4365,7 +4442,18 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 </svg>`;
 
             const likesOf = id => (typeof likeCounts !== 'undefined' && likeCounts[id]) || 0;
-            const leaves = pts.map(p => {
+            const NOTE_ROT = [-7, 4, -3, 6, -5, 2, 7, -2, 3, -6];
+            const leaves = wish ? pts.filter(p => p.m).map(p => {
+                const w = p.m;
+                const to = w.to === WISH_ALL ? 'Cả lớp 💛' : w.to === WISH_TEACHER ? 'Cô Thảo 👩‍🏫' : shortFriendName(w.to);
+                return `
+                    <button type="button" class="wish-note" data-id="${escapeHtml(w.id)}" onclick="openWish(this.dataset.id)"
+                            title="Gửi ${escapeHtml(w.to)}" aria-label="Lời chúc gửi ${escapeHtml(w.to)}"
+                            style="left:${fx(p.x - s / 2)}px;top:${fx(p.y - s / 2)}px;width:${s}px;height:${s}px;background:${escapeHtml(w.color)};--rot:${NOTE_ROT[p.i % NOTE_ROT.length]}deg;animation-delay:${Math.min(p.i * 30, 1200)}ms">
+                        <span class="wish-to">→ ${escapeHtml(to)}</span>
+                        <span class="wish-text">${escapeHtml(w.text)}</span>
+                    </button>`;
+            }).join('') : pts.map(p => {
                 const m = p.m;
                 const ring = (m.cardTheme && m.cardTheme.accent) || S.rings[p.i % S.rings.length];
                 const likes = likesOf(m.id);
@@ -4441,7 +4529,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 </div>`;
 
             // Tuyết đọng trên lá (Đông, Noel) — vẽ đè lên ảnh lá
-            const caps = S.snow ? `<svg width="${W}" height="${fx(H)}" style="position:absolute;left:0;top:0;pointer-events:none;z-index:3" aria-hidden="true">${pts.map(p =>
+            const caps = S.snow && !wish ? `<svg width="${W}" height="${fx(H)}" style="position:absolute;left:0;top:0;pointer-events:none;z-index:3" aria-hidden="true">${pts.map(p =>
                 `<ellipse cx="${fx(p.x)}" cy="${fx(p.y - s * 0.46)}" rx="${fx(s * 0.3)}" ry="${fx(s * 0.09)}" fill="#fff" opacity="0.95"/>`).join('')}</svg>` : '';
             const narrow = W < 560;
             const autoName = SEASONS[autoTreeSeason()].icon;
@@ -4451,7 +4539,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 `<button type="button" class="${key === treeSeason ? 'on' : ''}" onclick="setSeason('${key}')" title="${v.label}">${narrow ? v.icon : v.label}</button>`).join('')}</div>`;
 
             box.style.height = `${Math.ceil(H)}px`;
-            box.innerHTML = svg + falling + leaves + caps + teacher + animals + birds + seasonBar;
+            const wishUi = !wish ? '' : `<button type="button" class="wish-add" style="top:${fx(topPad + 4)}px" onclick="openWishWrite()">✍️ Viết lời chúc</button>`
+                + (list.length ? '' : `<div class="wish-empty" style="top:${fx(cy - 30)}px">Cây lời chúc còn trống 🌱<br><span style="font-weight:600">Hãy là người đầu tiên dán một tờ note!</span></div>`);
+            box.innerHTML = svg + falling + leaves + caps + teacher + animals + birds + seasonBar + wishUi;
         }
 
         let treeResizeTimer = null;
@@ -5156,6 +5246,102 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
                 try { await fb.setDoc(fb.doc(fb.db, 'book', 'roster'), { genders }, { merge: true }); showToast('Đã lưu nam/nữ!', '✅'); }
                 catch (err) { showToast(describeCloudError(err), '⚠️'); }
             }
+        }
+
+        /**
+         * =====================================================================
+         * 💌 CÂY LỜI CHÚC (ẩn danh)
+         * ---------------------------------------------------------------------
+         * wishes/<auto id> = { to, text, color, at } — KHÔNG lưu tên người gửi.
+         * Mỗi lời chúc là một tờ giấy note dán lên cây. Ai cũng viết & đọc được;
+         * chỉ chủ sổ gỡ được lời chúc không phù hợp.
+         * =====================================================================
+         */
+        const WISH_ALL = 'Cả lớp A12';
+        const WISH_TEACHER = 'Cô Trần Thị Thanh Thảo';
+        const WISH_COLORS = ['#fef08a', '#fbcfe8', '#bfdbfe', '#bbf7d0', '#fed7aa', '#ddd6fe'];
+        let wishes = [];
+        let wishColor = WISH_COLORS[0];
+        let openWishId = null;
+
+        function startWishListener() {
+            fb.onSnapshot(fb.collection(fb.db, 'wishes'), snap => {
+                wishes = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .filter(w => typeof w.text === 'string' && typeof w.to === 'string')
+                    .sort((a, b) => (b.at || 0) - (a.at || 0));            // mới nhất ở giữa tán
+                if (viewMode === 'wish') renderMemories();
+            }, err => console.warn('Lỗi đọc lời chúc:', err));
+        }
+
+        function getVisibleWishes() {
+            return wishes.filter(w => {
+                if (activeFriendFilter !== 'ALL') return w.to === activeFriendFilter;
+                if (activeCategory === 'ALL') return true;
+                if (w.to === WISH_ALL || w.to === WISH_TEACHER) return false;
+                return matchCategory(w.to);
+            });
+        }
+
+        function openWishWrite() {
+            if (cloudMode !== 'cloud') { showToast('Viết lời chúc cần kết nối máy chủ.', 'ℹ️'); return; }
+            const names = [...new Set(appData.memories.map(m => m.friendName.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+            const pre = activeFriendFilter !== 'ALL' ? activeFriendFilter : WISH_ALL;
+            document.getElementById('wishTo').innerHTML =
+                `<option value="${escapeHtml(WISH_ALL)}">💛 Cả lớp A12</option><option value="${escapeHtml(WISH_TEACHER)}">👩‍🏫 Cô Trần Thị Thanh Thảo</option>`
+                + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+            document.getElementById('wishTo').value = pre;
+            document.getElementById('wishText').value = '';
+            document.getElementById('wishCount').textContent = '0/300';
+            renderWishColors();
+            document.getElementById('wishWriteModal').classList.replace('hidden', 'flex');
+            setTimeout(() => document.getElementById('wishText').focus(), 50);
+        }
+        function closeWishWrite() { document.getElementById('wishWriteModal').classList.replace('flex', 'hidden'); }
+        function renderWishColors() {
+            document.getElementById('wishColors').innerHTML = WISH_COLORS.map(c =>
+                `<button type="button" class="wish-swatch ${c === wishColor ? 'on' : ''}" style="background:${c}" onclick="wishColor='${c}';renderWishColors()" aria-label="Màu ${c}"></button>`).join('');
+        }
+        async function submitWish(e) {
+            e.preventDefault();
+            const to = document.getElementById('wishTo').value;
+            const text = document.getElementById('wishText').value.trim().slice(0, 300);
+            if (!text) { showToast('Viết vài chữ đã nhé ✍️', '💌'); return; }
+            let last = 0;
+            try { last = +localStorage.getItem('a12_wish_last') || 0; } catch (err) { /* bỏ qua */ }
+            if (Date.now() - last < 15000) { showToast('Chờ vài giây rồi gửi tiếp nhé.', '⏳'); return; }
+            const btn = document.getElementById('wishSendBtn');
+            btn.disabled = true;
+            try {
+                await fb.addDoc(fb.collection(fb.db, 'wishes'), { to, text, color: WISH_COLORS.includes(wishColor) ? wishColor : WISH_COLORS[0], at: Date.now() });
+                try { localStorage.setItem('a12_wish_last', String(Date.now())); } catch (err) { /* bỏ qua */ }
+                closeWishWrite();
+                showToast('Đã dán lời chúc lên cây! 📌', '💌');
+            } catch (err) {
+                showToast('Chưa gửi được, thử lại sau nhé.', '⚠️');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function openWish(id) {
+            const w = wishes.find(x => x.id === id);
+            if (!w) return;
+            openWishId = id;
+            document.getElementById('wishReadCard').style.background = WISH_COLORS.includes(w.color) ? w.color : WISH_COLORS[0];
+            document.getElementById('wishReadTo').textContent = `Gửi ${w.to === WISH_ALL ? 'cả lớp A12 💛' : w.to === WISH_TEACHER ? 'cô Trần Thị Thanh Thảo 👩‍🏫' : w.to}`;
+            document.getElementById('wishReadText').textContent = w.text;
+            document.getElementById('wishReadTime').textContent = w.at ? formatDateTime(w.at) : '';
+            document.getElementById('wishDeleteBtn').classList.toggle('hidden', !isEditUnlocked);
+            document.getElementById('wishReadModal').classList.replace('hidden', 'flex');
+        }
+        function closeWishRead() { document.getElementById('wishReadModal').classList.replace('flex', 'hidden'); }
+        async function deleteWish() {
+            if (!isEditUnlocked || !openWishId) return;
+            const btn = document.getElementById('wishDeleteBtn');
+            if (btn.dataset.confirm !== openWishId) { btn.dataset.confirm = openWishId; btn.textContent = 'Bấm lần nữa để gỡ'; return; }
+            btn.dataset.confirm = ''; btn.textContent = '🗑️ Gỡ';
+            try { await fb.deleteDoc(fb.doc(fb.db, 'wishes', openWishId)); closeWishRead(); showToast('Đã gỡ lời chúc.', '🗑️'); }
+            catch (err) { showToast(describeCloudError(err), '⚠️'); }
         }
 
         // Khởi chạy ứng dụng khi tải trang
