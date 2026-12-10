@@ -387,6 +387,10 @@
                       padding: 8px 16px; border-radius: 9999px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12);
                       backdrop-filter: blur(8px); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .2s, transform .2s; }
         .intro-skip:hover { background: rgba(255,255,255,.25); transform: scale(1.05); }
+        .intro-sound { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 128px; z-index: 5; width: 38px; height: 38px; border-radius: 9999px;
+                       border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); backdrop-filter: blur(8px); font-size: 17px; cursor: pointer; }
+        .intro-sound.on { animation: introBeat 1s ease-in-out infinite; }
+        @keyframes introBeat { 50% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(244,114,182,.25); } }
         .intro-brand { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 18px; font-weight: 800; letter-spacing: .08em; font-size: 13px; opacity: .8; }
         .intro-stage { position: relative; width: min(88vw, 440px); height: min(62vh, 440px); perspective: 1200px; }
         .intro-card { position: absolute; inset: 0; border-radius: 28px; padding: 30px 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
@@ -437,6 +441,7 @@
         <div id="introSky"></div>
         <div class="intro-brand">📖 SỔ KỶ NIỆM A12</div>
         <button type="button" class="intro-skip" onclick="event.stopPropagation(); closeIntro()">Bỏ qua <span>⏭</span></button>
+        <button type="button" class="intro-sound" id="introSoundBtn" onclick="event.stopPropagation(); toggleIntroSound()" aria-label="Bật/tắt nhạc">🔇</button>
         <div class="intro-stage" id="introStage"></div>
         <div class="intro-dots" id="introDots"></div>
         <div class="intro-hint" id="introHint">👆 Chạm để xem tiếp</div>
@@ -453,6 +458,74 @@
             { icon: '✍️❤️', text: 'Những lời trên là lớp trưởng tự tay viết đấy, ko cóa AI gì đâu nên nghe lủng củng thì cũng ráng mà đọc dùm nhe ❤️', style: 'hand', last: true }
         ];
         let introIdx = 0, introBusy = false;
+
+        /* ---- Nhạc opening ----
+           Bỏ file nhạc tên "opening.mp3" vào cùng thư mục với index.html trên GitHub là app tự phát.
+           Chưa có file đó thì phát tạm bài nhac-02.mp3. INTRO_MUSIC_START: phát từ giây thứ mấy (vd 60 = vào thẳng điệp khúc). */
+        const INTRO_MUSIC = 'opening.mp3';
+        const INTRO_MUSIC_FALLBACK = 'nhac-02.mp3';
+        const INTRO_MUSIC_START = 0;
+        const INTRO_MUSIC_VOLUME = 0.7;
+        let introAudio = null, introMuted = false, introFadeTimer = null;
+        try { introMuted = localStorage.getItem('a12_intro_mute') === '1'; } catch (err) { /* bỏ qua */ }
+
+        function introFade(to, ms, done) {
+            if (!introAudio) return;
+            clearInterval(introFadeTimer);
+            const from = introAudio.volume, steps = Math.max(1, Math.round(ms / 50));
+            let k = 0;
+            introFadeTimer = setInterval(() => {
+                k++;
+                introAudio.volume = Math.min(1, Math.max(0, from + (to - from) * (k / steps)));
+                if (k >= steps) { clearInterval(introFadeTimer); if (done) done(); }
+            }, 50);
+        }
+        function introSoundIcon() {
+            const b = document.getElementById('introSoundBtn');
+            if (!b) return;
+            const playing = introAudio && !introAudio.paused && !introMuted;
+            b.textContent = playing ? '🔊' : '🔇';
+            b.classList.toggle('on', !!playing);
+        }
+        function setupIntroMusic() {
+            introAudio = new Audio();
+            introAudio.loop = true;
+            introAudio.preload = 'auto';
+            introAudio.volume = 0;
+            let triedFallback = false;
+            introAudio.addEventListener('error', () => {
+                if (triedFallback) return;
+                triedFallback = true;
+                introAudio.src = INTRO_MUSIC_FALLBACK;
+                if (introAudio.dataset.want === '1') playIntroMusic();
+            });
+            introAudio.addEventListener('loadedmetadata', () => {
+                if (INTRO_MUSIC_START > 0 && INTRO_MUSIC_START < (introAudio.duration || 0)) introAudio.currentTime = INTRO_MUSIC_START;
+            }, { once: true });
+            introAudio.addEventListener('play', introSoundIcon);
+            introAudio.addEventListener('pause', introSoundIcon);
+            introAudio.src = INTRO_MUSIC;
+        }
+        function playIntroMusic() {
+            if (!introAudio || introMuted) { introSoundIcon(); return; }
+            introAudio.dataset.want = '1';
+            const p = introAudio.play();
+            if (p && p.then) p.then(() => introFade(INTRO_MUSIC_VOLUME, 1500)).catch(() => introSoundIcon());
+        }
+        function toggleIntroSound() {
+            introMuted = !introMuted;
+            try { localStorage.setItem('a12_intro_mute', introMuted ? '1' : '0'); } catch (err) { /* bỏ qua */ }
+            if (introMuted) { if (introAudio) introFade(0, 400, () => { introAudio.pause(); introSoundIcon(); }); }
+            else playIntroMusic();
+            introSoundIcon();
+        }
+        // Trình duyệt chặn tự phát nhạc khi chưa chạm → lần chạm đầu tiên sẽ bật nhạc.
+        function introFirstTouch(e) {
+            if (e && e.target && e.target.closest && e.target.closest('#introSoundBtn, .intro-skip')) return;
+            document.removeEventListener('pointerdown', introFirstTouch, true);
+            document.removeEventListener('keydown', introFirstTouch, true);
+            if (introAudio && introAudio.paused && !introMuted) playIntroMusic();
+        }
 
         function introEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
         // Tách chữ thành từng từ để hiện lần lượt; phần *...* được tô vàng.
@@ -521,6 +594,10 @@
             if (!ov || ov.classList.contains('hidden') || ov.classList.contains('bye')) return;
             try { sessionStorage.setItem('a12_intro_seen', '1'); } catch (err) { /* bỏ qua */ }
             document.removeEventListener('keydown', introKeys);
+            if (introAudio) {
+                const a = introAudio;
+                introFade(0, 1400, () => { a.pause(); a.removeAttribute('src'); a.load(); });
+            }
             if (celebrate) introConfetti();
             setTimeout(() => {
                 ov.classList.add('bye');
@@ -550,6 +627,11 @@
             document.addEventListener('keydown', introKeys);
             document.body.style.overflow = 'hidden';
             renderIntro();
+            setupIntroMusic();
+            introSoundIcon();
+            playIntroMusic();
+            document.addEventListener('pointerdown', introFirstTouch, true);
+            document.addEventListener('keydown', introFirstTouch, true);
         }
         // Hiện mỗi lần mở sổ (trong cùng một lần mở, tải lại trang thì không hiện lại). Thêm ?intro vào link để xem lại.
         (function () {
