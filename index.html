@@ -461,9 +461,9 @@
 
         /* ---- Nhạc opening ----
            INTRO_MUSIC = tên file nhạc đã tải lên GitHub (cùng thư mục với index.html). Đổi bài: sửa tên ở đây.
-           Không tìm thấy file thì phát tạm bài nhac-02.mp3. INTRO_MUSIC_START: phát từ giây thứ mấy (vd 60 = vào thẳng điệp khúc). */
+           INTRO_MUSIC_START: phát từ giây thứ mấy (vd 60 = vào thẳng điệp khúc). */
         const INTRO_MUSIC = encodeURIComponent('Kituchat_SƠN_TÙNG_M-TP_ĐỪNG_LÀM_TRÁI_TIM_ANH_ĐAU_OFFICIAL_MUSIC_VIDEO_256kbps.mp3'.normalize('NFC'));
-        const INTRO_MUSIC_FALLBACK = 'nhac-02.mp3';
+        const INTRO_MUSIC_FALLBACK = '';   // không có bài dự phòng
         const INTRO_MUSIC_START = 9.7;   // bỏ đoạn mở đầu của MV, vào thẳng nhạc dạo
         const INTRO_MUSIC_VOLUME = 0.7;
         let introAudio = null, introMuted = false, introFadeTimer = null;
@@ -495,7 +495,7 @@
             let triedFallback = false;
             const me = introAudio;
             me.addEventListener('error', () => {
-                if (triedFallback || introAudio !== me) return;
+                if (triedFallback || introAudio !== me || !INTRO_MUSIC_FALLBACK) return;
                 triedFallback = true;
                 me.src = INTRO_MUSIC_FALLBACK;
                 if (me.dataset.want === '1') playIntroMusic();
@@ -4866,8 +4866,8 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
          * =====================================================================
          * 🎧 MÁY NGHE NHẠC A12
          * ---------------------------------------------------------------------
-         * File nhạc nằm cạnh index.html (nhac-01.mp3 … nhac-10.mp3). Bài 03 và 09 dành riêng
-         * cho trình chiếu nên không có trong danh sách phát chính.
+         * Danh sách bài tự lấy từ GitHub (xem refreshMusicList): nhạc ngoài cùng repo → A12 Radio,
+         * nhạc trong thư mục trinh-chieu/ → nhạc trình chiếu.
          * Có: phát/tạm dừng, bài trước/sau, tua, ngẫu nhiên, lặp (tất cả / 1 bài),
          * âm lượng, điều khiển trên màn hình khóa điện thoại (Media Session).
          * =====================================================================
@@ -4875,21 +4875,65 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         // Tên file có dấu và khoảng trắng → mã hóa để trình duyệt tải đúng
         function nhacUrl(name) { return encodeURIComponent(name.normalize('NFC')); }
         const OPENING_SONG = 'Kituchat_SƠN_TÙNG_M-TP_ĐỪNG_LÀM_TRÁI_TIM_ANH_ĐAU_OFFICIAL_MUSIC_VIDEO_256kbps.mp3';
-        const PLAYLIST = [
-            { src: nhacUrl(OPENING_SONG), title: '❤️‍🩹', vibe: 'opening', start: 9.7 },   // bài của opening, bỏ đoạn mở đầu MV
-            { src: nhacUrl('nhac-01.mp3'), title: '🌧️', vibe: 'chill' },
-            { src: nhacUrl('nhac-02.mp3'), title: '🏫', vibe: 'chill' },
-            { src: nhacUrl('nhac-04.mp3'), title: '🚉', vibe: 'deep' },
-            { src: nhacUrl('nhac-05.mp3'), title: '🌼', vibe: 'chill' },
-            { src: nhacUrl('nhac-06.mp3'), title: '💔', vibe: 'jersey' },
-            { src: nhacUrl('nhac-07.mp3'), title: '😵‍💫', vibe: 'drill' },
-            { src: nhacUrl('nhac-08.mp3'), title: '☔', vibe: 'lofi' },
-            { src: nhacUrl('nhac-10.mp3'), title: '🔥', vibe: 'rage' }
-        ];
-        const SLIDE_TRACKS = [
-            { src: nhacUrl('nhac-03.mp3'), title: '💌' },
-            { src: nhacUrl('nhac-09.mp3'), title: '🫶' }
-        ];
+        /* Danh sách nhạc TỰ ĐỘNG: app đọc thư mục trên GitHub.
+           - File nhạc (.mp3 .m4a .ogg .wav .aac) ở ngoài cùng repo → vào máy nghe nhạc A12 Radio.
+           - File nhạc trong thư mục "trinh-chieu/" → nhạc riêng cho 🎬 Trình chiếu.
+           Tải nhạc lên GitHub là sổ tự có, không cần sửa code. Mỗi bài tự được gán 1 icon. */
+        const MUSIC_REPO_API = 'https://api.github.com/repos/huynhtankhanhan-creator/so-ky-niem/contents/';
+        const MUSIC_EXT = /\.(mp3|m4a|ogg|wav|aac)$/i;
+        const SLIDE_DIR = 'trinh-chieu';
+        const MUSIC_ICONS = ['🎧', '🌙', '🌊', '🌸', '⭐', '🍀', '🎈', '🌈', '🔥', '☁️', '🍂', '💫', '🎸', '🌻', '🦋', '🍉', '🌧️', '🚲', '📻', '🫧'];
+        const OPENING_TRACK = { src: nhacUrl(OPENING_SONG), title: '❤️‍🩹', vibe: 'opening', start: 9.7, file: OPENING_SONG };   // bài của opening, bỏ đoạn mở đầu MV
+        const PLAYLIST = [OPENING_TRACK];
+        const SLIDE_TRACKS = [];
+        const MUSIC_LIST_KEY = 'a12_music_list';
+        function musicIcon(name, used) {
+            let h = 0;
+            for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+            let i = h % MUSIC_ICONS.length;
+            for (let k = 0; k < MUSIC_ICONS.length && used.has(MUSIC_ICONS[i]); k++) i = (i + 1) % MUSIC_ICONS.length;   // tránh trùng icon
+            used.add(MUSIC_ICONS[i]);
+            return MUSIC_ICONS[i];
+        }
+        function applyMusicList(rootFiles, slideFiles) {
+            const used = new Set([OPENING_TRACK.title]);
+            const byName = (a, b) => a.localeCompare(b, 'vi', { numeric: true });
+            const main = [OPENING_TRACK].concat(rootFiles.filter(n => n.normalize('NFC') !== OPENING_SONG.normalize('NFC')).sort(byName)
+                .map(n => ({ src: nhacUrl(n), title: musicIcon(n, used), file: n })));
+            const slides = slideFiles.slice().sort(byName).map(n => ({ src: `${SLIDE_DIR}/${nhacUrl(n)}`, title: '🎬', file: n }));
+            PLAYLIST.splice(0, PLAYLIST.length, ...main);
+            SLIDE_TRACKS.splice(0, SLIDE_TRACKS.length, ...slides);
+        }
+        // Lấy danh sách đã lưu lần trước (để mở sổ là có nhạc ngay), rồi hỏi GitHub danh sách mới.
+        (function loadCachedMusicList() {
+            try {
+                const c = JSON.parse(localStorage.getItem(MUSIC_LIST_KEY) || 'null');
+                if (c && Array.isArray(c.root) && Array.isArray(c.slides)) applyMusicList(c.root, c.slides);
+            } catch (err) { /* bỏ qua */ }
+        })();
+        async function refreshMusicList() {
+            try {
+                const list = async path => {
+                    const r = await fetch(MUSIC_REPO_API + path, { cache: 'no-store' });
+                    if (r.status === 404) return [];
+                    if (!r.ok) throw new Error('github ' + r.status);
+                    const j = await r.json();
+                    return Array.isArray(j) ? j.filter(f => f.type === 'file' && MUSIC_EXT.test(f.name)).map(f => f.name) : [];
+                };
+                const [root, slides] = await Promise.all([list(''), list(SLIDE_DIR)]);
+                try { localStorage.setItem(MUSIC_LIST_KEY, JSON.stringify({ root, slides, at: Date.now() })); } catch (err) { /* bỏ qua */ }
+                const curSrc = PLAYLIST[music.index] && PLAYLIST[music.index].src;
+                applyMusicList(root, slides);
+                const keep = PLAYLIST.findIndex(tr => tr.src === curSrc);
+                if (keep >= 0) music.index = keep;
+                else {   // bài đang chọn đã bị xóa → về bài 1 (nếu không đang phát)
+                    music.index = 0;
+                    if (music.audio.paused) { music.audio.src = PLAYLIST[0].src; seekTrackStart(); }
+                }
+                saveMusicPrefs();
+                renderMusicPanel();
+            } catch (err) { console.warn('Không đọc được danh sách nhạc:', err); }
+        }
         const MUSIC_KEY = 'a12_music';
         const music = { audio: new Audio(), index: 0, shuffle: false, repeat: 'all', volume: 0.8, muted: false, seeking: false, history: [] };
         music.audio.preload = 'none';
@@ -4899,7 +4943,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
         }
         function saveMusicPrefs() {
-            try { localStorage.setItem(MUSIC_KEY, JSON.stringify({ index: music.index, shuffle: music.shuffle, repeat: music.repeat, volume: music.volume, muted: music.muted })); } catch (e) { /* bỏ qua */ }
+            try { localStorage.setItem(MUSIC_KEY, JSON.stringify({ index: music.index, src: PLAYLIST[music.index] && PLAYLIST[music.index].src, shuffle: music.shuffle, repeat: music.repeat, volume: music.volume, muted: music.muted })); } catch (e) { /* bỏ qua */ }
         }
         function loadTrack(i, autoplay) {
             music.index = (i + PLAYLIST.length) % PLAYLIST.length;
@@ -5019,7 +5063,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         (function initMusicPlayer() {
             try {
                 const p = JSON.parse(localStorage.getItem(MUSIC_KEY) || '{}');
-                if (Number.isInteger(p.index) && p.index >= 0 && p.index < PLAYLIST.length) music.index = p.index;
+                const bySrc = p.src ? PLAYLIST.findIndex(tr => tr.src === p.src) : -1;
+                if (bySrc >= 0) music.index = bySrc;
+                else if (!p.src && Number.isInteger(p.index) && p.index >= 0 && p.index < PLAYLIST.length) music.index = p.index;
                 if (typeof p.shuffle === 'boolean') music.shuffle = p.shuffle;
                 if (['all', 'one', 'off'].includes(p.repeat)) music.repeat = p.repeat;
                 if (typeof p.volume === 'number') music.volume = Math.min(1, Math.max(0, p.volume));
@@ -5053,6 +5099,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
             }
             renderMusicPanel();
             updateMediaSession();
+            refreshMusicList();
         })();
 
         /* ---------- Nhạc riêng cho trình chiếu (bài 03 & 09) ---------- */
@@ -5061,6 +5108,7 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         let musicWasPlayingBeforeSlide = false;
         function startSlideMusic() {
             musicWasPlayingBeforeSlide = !music.audio.paused;
+            if (!SLIDE_TRACKS.length && !slideCustomMusic) { updateSlideMuteBtn(); return; }   // chưa có nhạc trình chiếu → giữ nhạc của sổ
             music.audio.pause();
             if (!slideAudio) {
                 slideAudio = new Audio(SLIDE_TRACKS[slideTrackIndex].src);
@@ -5077,17 +5125,17 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         }
         function stopSlideMusic() {
             if (slideAudio) slideAudio.pause();
-            if (musicWasPlayingBeforeSlide) musicPlay();
+            if (musicWasPlayingBeforeSlide && music.audio.paused) musicPlay();
         }
         function toggleSlideMusicMute() {
-            if (!slideAudio) return;
+            if (!slideAudio) { musicToggleMute(); updateSlideMuteBtn(); return; }
             slideAudio.muted = !slideAudio.muted;
             if (!slideAudio.muted && slideAudio.paused) slideAudio.play().catch(() => {});
             updateSlideMuteBtn();
         }
         function updateSlideMuteBtn() {
             const b = document.getElementById('slideMuteBtn');
-            if (b) b.textContent = slideAudio && slideAudio.muted ? '🔇' : '🔊';
+            if (b) b.textContent = (slideAudio ? slideAudio.muted : music.muted) ? '🔇' : '🔊';
         }
 
 
