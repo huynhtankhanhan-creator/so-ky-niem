@@ -460,9 +460,9 @@
         let introIdx = 0, introBusy = false;
 
         /* ---- Nhạc opening ----
-           Bỏ file nhạc tên "opening.mp3" vào cùng thư mục với index.html trên GitHub là app tự phát.
-           Chưa có file đó thì phát tạm bài nhac-02.mp3. INTRO_MUSIC_START: phát từ giây thứ mấy (vd 60 = vào thẳng điệp khúc). */
-        const INTRO_MUSIC = 'opening.mp3';
+           INTRO_MUSIC = tên file nhạc đã tải lên GitHub (cùng thư mục với index.html). Đổi bài: sửa tên ở đây.
+           Không tìm thấy file thì phát tạm bài nhac-02.mp3. INTRO_MUSIC_START: phát từ giây thứ mấy (vd 60 = vào thẳng điệp khúc). */
+        const INTRO_MUSIC = encodeURIComponent('Kituchat_SƠN_TÙNG_M-TP_ĐỪNG_LÀM_TRÁI_TIM_ANH_ĐAU_OFFICIAL_MUSIC_VIDEO_256kbps.mp3'.normalize('NFC'));
         const INTRO_MUSIC_FALLBACK = 'nhac-02.mp3';
         const INTRO_MUSIC_START = 0;
         const INTRO_MUSIC_VOLUME = 0.7;
