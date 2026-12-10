@@ -4358,7 +4358,9 @@ Chỉ trả về MỘT mảng JSON, không thêm chữ nào khác:
         let slideAudio = null;
 
         function openSlideshow() {
-            slideList = getVisibleMemories();
+            // Thứ tự chiếu: lớp trưởng đầu tiên, rồi ban cán sự theo chức vụ, sau đó các bạn còn lại (giữ thứ tự đang xem)
+            slideList = getVisibleMemories().map((m, i) => ({ m, i, r: (roleOf(m.friendName) || { rank: 999 }).rank }))
+                .sort((x, y) => x.r - y.r || x.i - y.i).map(x => x.m);
             if (!slideList.length) { showToast('Chưa có kỷ niệm nào để trình chiếu.', '🎬'); return; }
             slideIndex = 0;
             slidePlaying = true;
